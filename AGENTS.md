@@ -59,4 +59,5 @@ upgrades, class camping skills and icons, strings, compiled loc2; loaded live wi
 ## Release
 
 Bump `VERSION.txt` and `src/ddforge/__init__.py`, update `CHANGELOG.md`, run the tests, commit,
-tag `vX.Y.Z`. Local only until publication is asked for.
+push `main`, wait for green CI on that commit, then `gh release create vX.Y.Z`.
+Repository: https://github.com/SenjuWoo/DarkestDungeon-Forge (public).
