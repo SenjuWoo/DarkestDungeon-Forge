@@ -1,0 +1,59 @@
+# Darkest Dungeon Forge agent contract
+
+Modding forge for Darkest Dungeon (1). Python 3.11+, stdlib only. Entry: `ddforge.cmd <command>` (or
+`python -P -m ddforge` with `src` on `PYTHONPATH`). Every command prints JSON (compact when piped),
+accepts `--json`, and listings stay under 8 KB unless `--full`.
+
+Exit codes: 0 ok, 1 failed, 2 usage (one JSON envelope `ok/error/fix/next`, stderr empty),
+3 game or file not found. `--help` and `--version` never start anything.
+
+## Start here
+
+- `ddforge doctor`: game, Workshop, Vortex staging, save slots, mod counts, official tools.
+- `ddforge plan`: what Enable All Mods would do (load order, duplicates, merges, whole-file
+  overrides, broken references, DLC requirements). Read-only.
+- `ddforge apply`: builds `mods/zz_EnableAllMods_Patch` and `mods/zz_EnableAllMods_Repaired`
+  and writes a `-mod_profile` file that enables every mod.
+- `ddforge capabilities`: every command.
+
+Verify: `python -m pytest -q` from the repo root.
+
+## What the game does (verified on the live build, see STATE.md)
+
+- `Darkest.exe -mod_profile "<file>"` with `{"version":1,"mods":[{"name","source"}]}` enables
+  that loadout when a campaign loads or is created. First entry = highest priority.
+- Local mods are named by their `project.xml` `<Title>`, source `mod_local_source`; Workshop
+  mods by id, source `Steam`. A local mod without `project.xml` is not installed.
+- Two mods shipping the same path: the higher one replaces the whole file. The patch merges
+  JSON (record arrays by id), `.loc2`, and `effects`/`colours` `.darkest` files instead.
+- Dangling references crash or assert: a loot entry for an item no loaded file defines
+  crashes in town; quirks/trinkets naming missing buffs assert. `validate` removes them
+  per the campaign DLC features (`dlc_features` in the ini).
+- Saves: `persist.*.json` are DSON binary (`dson.py`, byte-exact round trip) once played;
+  a fresh campaign is plain JSON. Saves live in Steam userdata `remote/profile_N` and sync
+  through Steam Cloud: edit them only with the game closed.
+- Localization: the game reads only `localization/*.loc2`. `loc2 build <mod>` runs the game's
+  own `localization.exe` (handles colour/icon tags); `loc2 compile` is the stdlib fallback for
+  plain text.
+
+## Making mods
+
+`new-mod <name>`, `new-hero <base_class> <new_id>` (clones a vanilla class with skills,
+upgrades, camping skills and strings), `merge`, `loc2`, `save`, `upload <mod> --yes`
+(game's own Workshop uploader; publishing is the user's call).
+
+## Rules
+
+- Never write into another mod's folder except the documented `project.xml` repair; generated
+  folders carry `.ddforge_generated` and are the only ones `apply` deletes.
+- Saves: back up before any write (`save set-mods` does); never with the game running.
+- Crash triage: `%LOCALAPPDATA%\CrashDumps\Darkest.exe.*.dmp` + `_windows/win64/app.log`
+  (asserts show on screen only, not in the log). Record findings in STATE.md.
+- Public text names only `SenjuWoo`; `tests/test_public_text.py` guards it.
+- Read `lesson-inbox/` first; close lessons with the bundle's `lesson.py done`. What you learn
+  about another owner's tool goes to that owner with `lesson.py drop`.
+
+## Release
+
+Bump `VERSION.txt` and `src/ddforge/__init__.py`, update `CHANGELOG.md`, run the tests, commit,
+tag `vX.Y.Z`. Local only until publication is asked for.

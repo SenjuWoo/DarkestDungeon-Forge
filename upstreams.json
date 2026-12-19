@@ -1,0 +1,4 @@
+{"schema": 1, "owner": "darkestdungeon-forge", "upstreams": [
+  {"id": "darkest-dungeon", "kind": "manual",
+   "note": "Darkest Dungeon (Steam app 262060), build with the official DD1 Mod Manager and -mod_profile (Dec 2026). Formats verified against this build: DSON saves, loc2, mod_profile JSON. Re-run tests and a live load after a game patch."}
+]}
