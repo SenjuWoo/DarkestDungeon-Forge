@@ -1,6 +1,6 @@
 # STATE - Darkest Dungeon Forge
 
-Version: 0.1.0 (unreleased, local only). Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge`).
+Version: 0.1.0, released 2026-12-19 (public: github.com/SenjuWoo/DarkestDungeon-Forge, tag v0.1.0 on 660e2f3, CI green). Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge`).
 
 ## Last known good
 - `pytest -q` green on the working tree (see its output).
@@ -28,6 +28,8 @@ Version: 0.1.0 (unreleased, local only). Owner: this repo. Consumer: Enable All 
   only matches it for plain strings (8534/9435 vanilla entries identical).
 
 ## Open
+- GitHub social preview image not set (no API): upload docs/presentation/social-preview.png in repo Settings.
+- README images are rendered from real CLI output by a scratch script (not in repo); re-render on output changes.
 - `new-hero` class loads in game (no class errors in app.log); not yet seen in the recruit UI or
   played in combat.
 
