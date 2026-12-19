@@ -28,10 +28,16 @@ Version: 0.1.0 (unreleased, local only). Owner: this repo. Consumer: Enable All 
   only matches it for plain strings (8534/9435 vanilla entries identical).
 
 ## Open
-- `loc2 build` (localization.exe wrapper) not yet run live.
-- `new-hero` scaffold not yet loaded in game.
+- `new-hero` class loads in game (no class errors in app.log); not yet seen in the recruit UI or
+  played in combat.
+
+- `new-hero crusader paladin` + `loc2 build`: 135 files, 175 strings, official compile in 0.4 s;
+  loaded with 201 mods to town without errors once camp-skill icons were copied.
+- loc2 flag rule: 256 = single-line text, 0 = has line breaks (13329/13330 vanilla strings).
 
 ## Dead ends
+- Running `localization.exe` from `_windows/win32` with an absolute project path: hangs and holds
+  pipes; also must never rewrite the game's own `win32/project_paths.txt`.
 - Copying a save into another slot for testing: Steam keeps cache entries; a copied mid-tutorial
   save gave flaky DSON-reader crashes. Test with real UI-created campaigns or the user's own slot.
 

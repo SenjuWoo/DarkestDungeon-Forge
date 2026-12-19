@@ -1,8 +1,9 @@
 # Darkest Dungeon Forge agent contract
 
-Modding forge for Darkest Dungeon (1). Python 3.11+, stdlib only. Entry: `ddforge.cmd <command>` (or
-`python -P -m ddforge` with `src` on `PYTHONPATH`). Every command prints JSON (compact when piped),
-accepts `--json`, and listings stay under 8 KB unless `--full`.
+Modding forge for Darkest Dungeon (1). Python 3.11+, stdlib only. Entry from any shell:
+`python <forge root>/ddforge-cli.py <command>` (`ddforge.cmd` only for an interactive prompt: cmd.exe
+breaks quoting when the path and an argument both hold spaces). Every command prints JSON (compact
+when piped), accepts `--json`, and listings stay under 8 KB unless `--full`.
 
 Exit codes: 0 ok, 1 failed, 2 usage (one JSON envelope `ok/error/fix/next`, stderr empty),
 3 game or file not found. `--help` and `--version` never start anything.
@@ -32,14 +33,16 @@ Verify: `python -m pytest -q` from the repo root.
 - Saves: `persist.*.json` are DSON binary (`dson.py`, byte-exact round trip) once played;
   a fresh campaign is plain JSON. Saves live in Steam userdata `remote/profile_N` and sync
   through Steam Cloud: edit them only with the game closed.
-- Localization: the game reads only `localization/*.loc2`. `loc2 build <mod>` runs the game's
-  own `localization.exe` (handles colour/icon tags); `loc2 compile` is the stdlib fallback for
-  plain text.
+- Localization: the game reads only `localization/*.loc2`. A mod file named `english.loc2` would
+  replace the game's own; mods use `<prefix>_<language>.loc2`. `loc2 build <mod>` runs the game's
+  `localization.exe` from the mod's `localization` folder (its .bat convention, `project_paths.txt`
+  = `..`; run from `win32` with an absolute path it hangs) and renames the output. `loc2 compile`
+  is the stdlib fallback: byte-identical for plain text, not for colour/icon tags.
 
 ## Making mods
 
 `new-mod <name>`, `new-hero <base_class> <new_id>` (clones a vanilla class with skills,
-upgrades, camping skills and strings), `merge`, `loc2`, `save`, `upload <mod> --yes`
+upgrades, class camping skills and icons, strings, compiled loc2; loaded live without errors), `merge`, `loc2`, `save`, `upload <mod> --yes`
 (game's own Workshop uploader; publishing is the user's call).
 
 ## Rules

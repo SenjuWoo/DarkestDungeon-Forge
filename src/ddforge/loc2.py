@@ -112,10 +112,12 @@ def parse_string_tables(xml_blobs: list[bytes]) -> dict[str, list[tuple[str, str
     out: dict[str, list[tuple[str, str]]] = {}
     for blob in xml_blobs:
         root = ET.fromstring(blob)
+        crlf = b"\r\n" in blob  # XML parsing folds CRLF to LF; the game's compiler keeps the bytes
         for lang in root.iter("language"):
             rows = out.setdefault(lang.get("id", "english"), [])
             for e in lang.iter("entry"):
-                rows.append((e.get("id", ""), e.text or ""))
+                t = e.text or ""
+                rows.append((e.get("id", ""), t.replace("\n", "\r\n") if crlf else t))
     return out
 
 
@@ -125,5 +127,7 @@ def compile_rows(rows: list[tuple[str, str]]) -> bytes:
     entries: dict[int, Entry] = {}
     for sid, text in rows:
         data = text.encode("utf-8")
-        entries.setdefault(string_hash(sid), [[]])[0].append((data, 256 if data else 0))
+        # flag 256 = single-line text, 0 = text with line breaks (or empty): matches the game's
+        # compiler on 13329 of 13330 vanilla english strings
+        entries.setdefault(string_hash(sid), [[]])[0].append((data, 256 if data and b"\n" not in data else 0))
     return encode(Loc2(entries))

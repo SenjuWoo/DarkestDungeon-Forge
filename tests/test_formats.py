@@ -93,3 +93,10 @@ def test_plot_quest_in_missing_dungeon_is_dropped_with_dependents():
     assert [q["id"] for q in kept] == ["q3"]
     ok = validate.run(eff, features={"crimson_court"}, dungeons=dungeons)
     assert "campaign/quest/m.quest.plot_quests.json" not in ok.fixes
+
+
+def test_hero_id_swap():
+    from ddforge.cli import _swap
+    assert _swap("crusader_weapon_0 combat_skill_name_crusader_smite crusader.info", "crusader", "paladin") == \
+        "paladin_weapon_0 combat_skill_name_paladin_smite paladin.info"
+    assert _swap("crusaders", "crusader", "paladin") == "crusaders"

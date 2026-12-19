@@ -233,29 +233,50 @@ def c_loc2(a):
 
 
 def build_localization(p: paths.Paths, mod_dir: Path) -> dict:
-    """Run the game's own localization.exe on a mod folder: it compiles every
-    localization/*.string_table.xml into <language>.loc2 next to them."""
-    tool_dir = p.game / "_windows" / "win32"
-    tool = tool_dir / "localization.exe"
+    """Run the game's own localization.exe the way its localization.bat does: from the mod's
+    localization folder with project_paths.txt = "..". It compiles localization/*.string_table.xml
+    into <language>.loc2; those are renamed <mod>_<language>.loc2 so they never replace the game's
+    own english.loc2 etc. Nothing in the game folder is touched."""
+    tool = p.game / "_windows" / "win32" / "localization.exe"
     if not tool.is_file():
         raise NotFound(f"{tool} missing (verify the game files in Steam)")
     loc_dir = mod_dir / "localization"
     if not list(loc_dir.glob("*.string_table.xml")):
         raise NotFound(f"no localization/*.string_table.xml in {mod_dir}")
-    pp = tool_dir / "project_paths.txt"
-    old = pp.read_bytes() if pp.exists() else None
-    before = {f: f.stat().st_mtime for f in loc_dir.glob("*.loc2")}
+    prefix = re.sub(r"[^a-z0-9_]+", "_", mod_dir.name.lower()).strip("_") or "mod"
+    pp = loc_dir / "project_paths.txt"
+    had_pp = pp.exists()
+    old_pp = pp.read_bytes() if had_pp else b""
+    log = loc_dir / ".ddforge_localization.log"
+    before = {f.name for f in loc_dir.glob("*.loc2")}
     try:
-        pp.write_text(str(mod_dir.resolve()).replace("\\", "/"), encoding="utf-8")
-        r = subprocess.run([str(tool)], cwd=tool_dir, capture_output=True, text=True, timeout=300)
+        pp.write_bytes(b"..")
+        with open(log, "wb") as out:
+            proc = subprocess.Popen([str(tool)], cwd=loc_dir, stdout=out, stderr=subprocess.STDOUT)
+            try:
+                rc = proc.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                rc = None
     finally:
-        if old is None:
-            pp.unlink(missing_ok=True)
+        if had_pp:
+            pp.write_bytes(old_pp)
         else:
-            pp.write_bytes(old)
-    made = [str(f) for f in loc_dir.glob("*.loc2") if before.get(f) != f.stat().st_mtime]
-    return {"ok": bool(made), "tool": str(tool), "exit": r.returncode, "written": made,
-            "stdout": r.stdout[-2000:], "stderr": r.stderr[-2000:]}
+            pp.unlink(missing_ok=True)
+    text = log.read_text(encoding="utf-8", errors="replace")
+    log.unlink(missing_ok=True)
+    written = []
+    for f in loc_dir.glob("*.loc2"):
+        lang = f.stem
+        if f.name in before and not lang.isalpha():
+            continue  # an existing prefixed file
+        if lang.isalpha():  # tool output: <language>.loc2
+            dst = loc_dir / f"{prefix}_{lang}.loc2"
+            os.replace(f, dst)
+            written.append(str(dst))
+    ok = "SUCCESS" in text and bool(written)
+    return {"ok": ok, "exit": rc, "written": written, "tool_output": text[-1500:],
+            **({} if ok else {"fix": "read tool_output; the tool needs valid string_table.xml"})}
 
 
 PROJECT_XML = """<?xml version="1.0" encoding="utf-8"?>
@@ -352,6 +373,12 @@ def c_new_hero(a):
             s["hero_classes"] = [new]
         o = d / "raid" / "camping" / f"{new}.camping_skills.json"
         o.parent.mkdir(parents=True, exist_ok=True)
+        icons = p.game / "raid" / "camping" / "skill_icons"
+        (d / "raid" / "camping" / "skill_icons").mkdir(exist_ok=True)
+        for sk in own:  # the game looks for camp_skill_<id>.png
+            src_icon = icons / f"camp_skill_{sk['id'][len(new) + 1:]}.png"
+            if src_icon.is_file():
+                shutil.copyfile(src_icon, d / "raid" / "camping" / "skill_icons" / f"camp_skill_{sk['id']}.png")
         o.write_text(json.dumps({"skills": own}, indent=2), encoding="utf-8")
     # strings: every vanilla english entry whose id names the base class
     rows = loc2.parse_string_tables([f.read_bytes() for f in sorted((p.game / "localization").glob("*.string_table.xml"))])
@@ -373,7 +400,8 @@ def c_new_hero(a):
         for t in texts:
             xml.append(f'    <entry id="{sid}"><![CDATA[{esc(t)}]]></entry>')
     xml += ["  </language>", "</root>", ""]
-    (d / "localization" / f"{new}.string_table.xml").write_text("\n".join(xml), encoding="utf-8")
+    with open(d / "localization" / f"{new}.string_table.xml", "w", encoding="utf-8", newline="") as fh:
+        fh.write("\r\n".join(xml))  # texts keep the vanilla CRLF bytes; no newline translation
     (d / "project.xml").write_text(_project_xml(d, title, ["New Class"], f"{cls_name}: new hero class (clone of {base})."),
                                    encoding="utf-8")
     loc = None
