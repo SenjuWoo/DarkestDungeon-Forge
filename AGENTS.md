@@ -5,8 +5,8 @@ Modding forge for Darkest Dungeon (1). Python 3.11+, stdlib only. Entry from any
 breaks quoting when the path and an argument both hold spaces). Every command prints JSON (compact
 when piped), accepts `--json`, and listings stay under 8 KB unless `--full`.
 
-Exit codes: 0 ok, 1 failed, 2 usage (one JSON envelope `ok/error/fix/next`, stderr empty),
-3 game or file not found. `--help` and `--version` never start anything.
+Exit codes: 0 ok, 1 failed, 2 usage, 3 game or file not found. Every failure is one JSON envelope
+(`ok/error/fix/next`) on stdout, stderr empty. `--help`/`--version` print plain text, start nothing.
 
 ## Start here
 
@@ -17,7 +17,7 @@ Exit codes: 0 ok, 1 failed, 2 usage (one JSON envelope `ok/error/fix/next`, stde
   and writes a `-mod_profile` file that enables every mod.
 - `ddforge capabilities`: every command.
 
-Verify: `python -m pytest -q` from the repo root.
+Verify: `pytest -q` from the repo root (any interpreter that has pytest).
 
 ## What the game does (verified on the live build, see STATE.md)
 

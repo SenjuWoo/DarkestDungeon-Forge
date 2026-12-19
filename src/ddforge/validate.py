@@ -165,7 +165,11 @@ def run(effective: dict[str, tuple[Callable[[], bytes], str]],
                         new_entries.append(e)
                         continue
                     remaining = 0
-                    for el in e.get("duration_elements", []) or []:
+                    entry_changed = False
+                    els = e.get("duration_elements")
+                    for el in els if isinstance(els, list) else []:
+                        if not isinstance(el, dict):
+                            continue
                         for lst in ("increment_effects", "completion_effects"):
                             vals = el.get(lst)
                             if not isinstance(vals, list):
@@ -175,12 +179,12 @@ def run(effective: dict[str, tuple[Callable[[], bytes], str]],
                                 if isinstance(name, str) and missing(effects, name, owner, "effect", rel):
                                     res.findings.append(Finding("missing_effect", rel, owner, name,
                                                                 f"dot {e.get('id')} names effect {name!r} that no file defines (crashes the game)", True))
-                                    changed = True
+                                    changed = entry_changed = True
                                 else:
                                     ok.append(name)
                             el[lst] = ok
                             remaining += len(ok)
-                    if remaining == 0 and changed:
+                    if remaining == 0 and entry_changed:
                         if all_text is None:
                             all_text = "\n".join(_text(data(r)) for r in effective
                                                  if r != rel and r.endswith((".darkest", ".json")))

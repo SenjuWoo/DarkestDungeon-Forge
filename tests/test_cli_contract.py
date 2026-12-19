@@ -42,3 +42,19 @@ def test_version_and_help_do_nothing():
 def test_agents_md_size_and_claude_pointer():
     assert len((ROOT / "AGENTS.md").read_bytes()) < 6000
     assert (ROOT / "CLAUDE.md").read_text().strip() == "@AGENTS.md"
+
+
+def test_failures_are_json_envelopes(tmp_path):
+    bad = tmp_path / "bad.string_table.xml"
+    bad.write_text("<root><unclosed>", encoding="utf-8")
+    r = run("loc2", "compile", str(bad), "-o", str(tmp_path / "o"))
+    assert r.returncode == 1 and r.stderr == "" and json.loads(r.stdout)["ok"] is False
+    r = run("loc2", "decode", str(tmp_path / "missing.loc2"))
+    assert r.returncode == 3 and r.stderr == "" and json.loads(r.stdout)["error"].startswith("not found")
+
+
+def test_listing_bound():
+    from ddforge.cli import _bound, LIMIT
+    big = {"ok": True, "merged": {f"k{i}": "x" * 900 for i in range(15)}, "dlc": {str(i): ["m" * 50] * 30 for i in range(40)}}
+    out = _bound(big)
+    assert len(json.dumps(out).encode()) <= LIMIT and out["ok"] is True

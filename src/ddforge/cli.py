@@ -30,18 +30,34 @@ class NotFound(Exception):
 
 # ---- output -----------------------------------------------------------------
 
+def _bound(obj: dict) -> dict:
+    """Keep a listing under LIMIT bytes: cut long lists/dicts to 20 items, then collapse the
+    largest remaining values to a count, naming --full."""
+    out = dict(obj)
+    for k, v in list(out.items()):
+        if isinstance(v, (list, dict)) and len(v) > 20:
+            out[k] = v[:20] if isinstance(v, list) else dict(list(v.items())[:20])
+            out[k + "_truncated"] = f"{len(v) - 20} more; pass --full"
+
+    def size(o):
+        return len(json.dumps(o, ensure_ascii=False, default=str).encode("utf-8"))
+
+    while size(out) > LIMIT:
+        cands = [k for k, v in out.items() if isinstance(v, (list, dict)) and not
+                 (isinstance(v, dict) and v.get("truncated") == "pass --full")]
+        if not cands:
+            break
+        big = max(cands, key=lambda k: size(out[k]))
+        out[big] = {"count": len(out[big]), "truncated": "pass --full"}
+    return out
+
+
 def emit(obj, full: bool = False) -> None:
     pretty = sys.stdout.isatty()
+    if not full and isinstance(obj, dict):
+        obj = _bound(obj)
     s = json.dumps(obj, indent=2 if pretty else None, ensure_ascii=False, default=str)
-    if not full and len(s) > LIMIT and isinstance(obj, dict):
-        obj = dict(obj)
-        for k, v in list(obj.items()):
-            if isinstance(v, list) and len(v) > 20:
-                obj[k] = v[:20]
-                obj[k + "_truncated"] = f"{len(v) - 20} more; pass --full"
-        s = json.dumps(obj, indent=2 if pretty else None, ensure_ascii=False, default=str)
     sys.stdout.buffer.write(s.encode("utf-8") + b"\n")
-
 
 def _paths() -> paths.Paths:
     p = paths.discover()
@@ -189,6 +205,7 @@ def c_save(a):
             emit({"ok": True, "file": str(f), "data": obj}, True)
     elif a.action == "mods":
         if not dson.is_dson(data):
+            json.loads(data.decode("utf-8-sig"))  # raises for a file that is not a save
             emit({"ok": True, "file": str(f), "mods": [], "note": "new campaign (plain JSON): no mods recorded yet"})
         else:
             emit({"ok": True, "file": str(f), "mods": dson.read_applied_mods(dson.decode(data))})
@@ -196,7 +213,12 @@ def c_save(a):
         if not a.profile:
             raise Usage("set-mods needs a profile json", "ddforge save set-mods 0 all_mods.mod_profile.json")
         prof = json.loads(Path(a.profile).read_text(encoding="utf-8"))
-        res = engine.patch_saves(p, prof["mods"], slots={int(a.target)} if a.target.isdigit() else None)
+        if not isinstance(prof, dict) or not isinstance(prof.get("mods"), list):
+            raise Usage("profile json needs a \"mods\" list", 'write {"version":1,"mods":[{"name":..,"source":..}]}')
+        m = re.fullmatch(r"\d+", a.target or "") or re.search(r"profile_(\d+)", str(a.target or ""))
+        if not m:
+            raise Usage(f"cannot tell the save slot from {a.target!r}", "ddforge save set-mods <slot number> <profile.json>")
+        res = engine.patch_saves(p, prof["mods"], slots={int(m.group(m.lastindex or 0))})
         emit({"ok": all("error" not in r for r in res), "results": res,
               "note": "close the game first; Steam Cloud uploads the change on next launch"})
     else:
@@ -521,8 +543,13 @@ def main(argv: list[str] | None = None) -> int:
     except NotFound as e:
         emit({"ok": False, "error": str(e), "fix": "check the path; ddforge doctor", "next": "ddforge doctor"})
         return 3
-    except (dson.DsonError, loc2.Loc2Error, merge.MergeError, OSError, ValueError) as e:
-        emit({"ok": False, "error": f"{type(e).__name__}: {e}", "fix": "", "next": "ddforge doctor"})
+    except FileNotFoundError as e:
+        emit({"ok": False, "error": f"not found: {e.filename or e}", "fix": "check the path",
+              "next": "ddforge doctor"})
+        return 3
+    except Exception as e:  # every failure stays one JSON envelope on stdout
+        emit({"ok": False, "error": f"{type(e).__name__}: {e}"[:1500],
+              "fix": "check the input file; ddforge doctor shows the paths in use", "next": "ddforge doctor"})
         return 1
 
 

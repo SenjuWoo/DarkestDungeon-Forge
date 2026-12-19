@@ -543,15 +543,19 @@ def patch_saves(paths: Paths, mods: list[dict], backup_root: Path | None = None,
             dson.set_applied_mods(doc, mods)
             new = dson.encode(doc)
             dson.decode(new)  # must parse back
-            bdir = (backup_root or f.parent.parent / "ddforge_backups") / f"{f.parent.name}-{stamp}"
+            # backups stay out of Steam's synced remote folder
+            bdir = (backup_root or Path.home() / "Documents" / "ddforge" / "save_backups") / f"{f.parent.name}-{stamp}"
             bdir.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, bdir / f.name)
             tmp = f.with_suffix(".json.ddforge_tmp")
-            tmp.write_bytes(new)
-            os.replace(tmp, f)
+            try:
+                tmp.write_bytes(new)
+                os.replace(tmp, f)
+            finally:
+                tmp.unlink(missing_ok=True)
             out.append({"slot": prof["slot"], "changed": True, "backup": str(bdir / f.name)})
-        except (OSError, dson.DsonError) as e:
-            out.append({"slot": prof["slot"], "changed": False, "error": str(e)[:200]})
+        except Exception as e:  # one bad slot never stops the others
+            out.append({"slot": prof["slot"], "changed": False, "error": f"{type(e).__name__}: {e}"[:200]})
     return out
 
 
