@@ -4,8 +4,8 @@ Version: 0.1.0 (unreleased, local only). Owner: this repo. Consumer: Enable All 
 
 ## Last known good
 - `pytest -q` green on the working tree (see its output).
-- Live game, full mod list (200 entries): `-mod_profile` applies all 200 (log "applied 200 mods",
-  0 not installed). Campaign creation still crashes in roster setup: bisect in progress (see Open).
+- Live game, full mod list (200 entries) through the Enable All Mods launcher: "applied 200 mods",
+  campaign (Crimson Court off) loads to town, no assert, no crash.
 
 ## Verified facts (live build, Dec 2026)
 - `-mod_profile <json>` (`{"version":1,"mods":[{"name","source"}]}`): applied when a campaign loads
@@ -18,13 +18,16 @@ Version: 0.1.0 (unreleased, local only). Owner: this repo. Consumer: Enable All 
 - Crashes seen and their causes: loot table item missing for the campaign's DLC (crash in town load,
   `Darkest.exe+0x5df442`); mod copying a Color of Madness building at a base path crashes campaigns
   with COM off; `-skipfeflow` new campaigns get almost no DLC, so they are not a faithful test.
+- A plot quest whose dungeon the campaign lacks (dungeon = `dungeons/<d>/<d>.dungeon.json`, DLC
+  feature off) destroys the campaign during load: use-after-free `Campaign::Current`
+  (`Darkest.exe+0x51f5df`, freed-heap `0xfeeefeee` in registers) in roster setup. `validate` drops
+  such quests and their dependents. Include-half bisects mislead here: an add-on without its base
+  mod fails the same way.
 - `localization.exe` (game `_windows/win32`) compiles string tables from the folder named in its
   `project_paths.txt`; it converts `{colour_start|x}` tags into binary codes, so the stdlib compiler
   only matches it for plain strings (8534/9435 vanilla entries identical).
 
 ## Open
-- Campaign-load crash `Campaign::Current` null (`Darkest.exe+0x51f5df`) during starting-roster setup
-  with the full list: bisect running; fix in validate/engine or exclude the culprit.
 - `loc2 build` (localization.exe wrapper) not yet run live.
 - `new-hero` scaffold not yet loaded in game.
 
