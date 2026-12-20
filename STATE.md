@@ -1,6 +1,6 @@
 # STATE - Darkest Dungeon Forge
 
-Version: 0.2.0 (sprites, brain and save checks), releasing 2026-12-19; 0.1.0 tag on 660e2f3. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge`).
+Version: 0.2.0, released 2026-12-19 (tag v0.2.0 on ca0e8da, CI green, 0 alerts; EnableAllMods-0.2.0.zip attached, sha256 638b4b1a...). 0.1.0 tag on 660e2f3. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge`).
 
 ## Last known good
 - `pytest -q` green on the working tree (see its output).
