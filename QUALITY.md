@@ -1,21 +1,29 @@
-# QUALITY - Darkest Dungeon Forge 0.2.0
+# Quality assessment
 
-Scores 1-5 from evidence on 2026-12-19. Verdict cannot exceed the lowest score.
+How good the current version really is, scored from evidence. Re-assess after every release.
 
-| Area | Score | Evidence |
+Version: 0.2.0
+Commit: 017b535
+Date: 2026-12-19
+Assessor: claude-opus-5-5, live runs on a 226-mod install plus an independent verifier pass (Sonnet)
+Verdict: usable-with-gaps
+Bar: the game's own DD1 Mod Manager (enables mods; no merge, repair, validation or sprite fix)
+
+| Dimension | Score | Evidence |
 |---|---|---|
-| Enable-all engine (scan, merge, repair, profile) | 4 | 226 mods installed, 199-entry profile applied live; town loads, no assert or crash |
-| Reference validation | 4 | 12 broken references removed; crash reproduced without, gone with (plot quest, loot) |
-| Sprite rig check | 4 | 855 swaps on the live set; region cuts compared before/after; user saw smearing gone in game (quick check) |
-| Brain / save checks | 3 | unit test + live run (0 missing brains, rosters of slots 0 and 8 read); no positive case seen live |
-| CLI agent contract | 4 | verifier pass: envelopes, exit codes, listings < 8 KB on the live mod set |
-| DSON / loc2 codecs | 4 | DSON byte-exact round trip; loc2 compile byte-identical to official for plain text |
-| new-hero | 3 | clone loads live with 200 mods, no class errors; not seen in recruit UI or combat |
-| loc2 build | 4 | official localization.exe, 0.4 s, output identical to stdlib compile on the clone |
-| upload | 1 | wrapper only, never run (publishing not requested) |
+| Works as asked (every requested feature, end to end) | 4 | run: 199-mod profile applied live, campaign loads to town without assert or crash; user: Vestal smearing gone in game after the 855-texture sprite fix |
+| Output quality (look, feel, sound, craft against the bar) | 4 | seen: region cuts of the Vestal skin O texture before/after under the loaded atlas; run: 30 merges, 12 broken references removed, crashes reproduced without and gone with |
+| Robustness (errors, edge cases, bad input, other mods/apps) | 3 | cmd: usage errors give one JSON envelope, exit 2; run: verifier found the save check misfiring with checks off (fixed, re-run gives no risks); brain/save checks have no live positive case |
+| Code and data health (structure, no dead or copied leftovers) | 4 | cmd: pytest -q 22 passed; file: stdlib only, launcher vendors a byte-identical src/ddforge |
+| Install, docs and packaging (a stranger can use it) | 4 | cmd: ddforge --version 0.2.0 from bash, cmd and pwsh via PATH shim; file: README with images, AGENTS.md 4.4 KB, uabs-companion.json |
+| Evidence (what was really run or seen, not assumed) | 3 | run: plan/validate on the live set (listings under 8 KB); user: quick in-game check of the Vestal only; upload never run |
 
-Weakest: `upload` (unrun), `new-hero` gameplay, brain/save checks without a live positive case.
-Benchmark: the game's own DD1 Mod Manager, which enables mods but neither merges, repairs,
-validates nor fixes sprites.
+## Weakest points
+- `upload` is a wrapper that was never run; `new-hero` classes were not played in combat.
 
-Verdict: 3 - usable; enable-all path and sprite fix verified live, hero authoring needs a playthrough.
+## Not checked
+- Sprite fix in game for classes other than the Vestal (Vixen, Duchess, Antiquarian, Flagellant, cultists): checked by atlas maths only.
+- Monster brain and save-crash checks against a real positive case (none in the live set).
+
+## Next to raise the score
+- Play a mission with each fixed class and a new-hero clone, then score evidence up.
