@@ -1,6 +1,6 @@
 # STATE - Darkest Dungeon Forge
 
-Version: 0.3.0 in progress (art pipeline). 0.2.1 released 2026-12-19 (tag v0.2.1 on 5efac21, CI green, 0 alerts, EnableAllMods-0.2.1.zip sha256 d46b46d8...). 0.2.0 on ca0e8da, 0.1.0 on 660e2f3. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge` minus cli/art modules).
+Version: 0.3.0 released 2026-12-19 (tag v0.3.0 on 80d98cf, CI green, 0 alerts; launcher asset EnableAllMods-0.2.1.zip, engine unchanged). 0.2.1 released 2026-12-19 (tag v0.2.1 on 5efac21, CI green, 0 alerts, EnableAllMods-0.2.1.zip sha256 d46b46d8...). 0.2.0 on ca0e8da, 0.1.0 on 660e2f3. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge` minus cli/art modules).
 
 ## Last known good
 - `pytest -q` green on the working tree (see its output).
