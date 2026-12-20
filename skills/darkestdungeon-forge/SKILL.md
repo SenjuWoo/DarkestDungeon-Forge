@@ -1,6 +1,6 @@
 ---
 name: darkestdungeon-forge
-description: Use for any Darkest Dungeon (1) modding task - enabling all mods, mod conflicts, crashes or asserts, smeared/glitched hero or monster sprites, load order, save files, loc2 localization, new hero classes, Workshop upload.
+description: Use for any Darkest Dungeon (1) modding task - enabling all mods, mod conflicts, crashes or asserts, smeared/glitched hero or monster sprites, load order, save files, loc2 localization, new hero classes, new skins, new monsters, monster or environment reskins, AI repaints of sprites, Workshop upload.
 ---
 
 `ddforge` is on PATH (root: `%DDFORGE_ROOT%`, entry `python <root>/ddforge-cli.py`). Follow the
@@ -10,8 +10,12 @@ forge's `AGENTS.md`. Every command prints JSON; `ddforge capabilities` lists the
 2. Crash or assert: read `plan` -> `broken_references`, `save_risks`, `dlc_requirements`; crash dump in
    `%LOCALAPPDATA%\CrashDumps` plus `_windows/win64/app.log`; asserts show on screen only.
 3. Smeared sprite: `plan` -> `sprites`. Skins only swap textures; the rig (skel + atlas) is per class.
-   A body replacer breaks skins drawn for another rig; the patch swaps in fitting textures, or list
-   the class under `[vanilla_rigs]` in the ini to keep the game's rig.
+   The patch uses the body most skin mods were drawn for and leaves out skin packs that cannot show
+   with it (report: LEFT OUT); `[prefer_rigs] class = mod` picks another body.
 4. The user plays through Enable All Mods (Steam launch option `"<launcher>\EnableAllMods.exe" %command%`),
    which runs this engine on every launch; `ddforge apply` builds the same patch by hand.
 5. Never write into another mod's folder; generated folders carry `.ddforge_generated`.
+6. Art (Pillow; forge `docs/ART.md`): `art examples` for references, `new-skin` / `new-monster` to
+   scaffold, then recolor, AI repaint (`art paintover` -> comfy-forge img2img with the mask, same prompt
+   and seed per animation -> `art bake --propagate`) or parts (`art unpack`/`pack`). Look at
+   `art render` output yourself and run `art check <mod>` before `apply`.

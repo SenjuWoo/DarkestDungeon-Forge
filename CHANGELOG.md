@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 - 2026-12-19
+
+- New: `art` commands for hero, monster and environment art, built on a Spine 2.1 reader that parses
+  every rig of the game and a 226-mod install except 3 broken mod files:
+  `info`, `render` (pose, frame sheet, GIF, every skin side by side), `unpack`/`pack` (one upright PNG
+  per part, exact round trip, shared parts synced across animations, alpha restored on opaque AI output),
+  `recolor` (hue band), `check` (texture vs the rig it will meet, empty parts, layer sizes, loc2),
+  `examples` (what installed mods already do, by kind).
+- New: AI repaint route. `art paintover` renders a pose at texture resolution with a mask, and `art bake`
+  maps the repainted image back onto the textures through the game's own triangles. It is a delta bake,
+  so untouched texels stay bit-exact and alpha is kept. `--propagate` carries repainted parts to the
+  other animations. Shown end to end with an img2img repaint through Comfy Forge.
+- New: `new-skin <class|monster|dungeon>` (first free skin letter, optional recolor, rendered preview
+  icon) and `new-monster <base> <new_id>`, which clones rig, variants, AI brains and strings, builds the
+  loc2 and can add spawns to a dungeon's encounter tables.
+- Art commands need Pillow (`pip install pillow`, extra `art`); everything else stays standard library.
+- Guide: `docs/ART.md`.
+
 ## 0.2.1 - 2026-12-19
 
 - Fixed: skins showed another skin's body under their own portrait. 0.2.0 swapped textures that could not

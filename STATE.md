@@ -1,6 +1,6 @@
 # STATE - Darkest Dungeon Forge
 
-Version: 0.2.0, released 2026-12-19 (tag v0.2.0 on ca0e8da, CI green, 0 alerts; EnableAllMods-0.2.0.zip attached, sha256 638b4b1a...). 0.1.0 tag on 660e2f3. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge`).
+Version: 0.3.0 in progress (art pipeline). 0.2.1 released 2026-12-19 (tag v0.2.1 on 5efac21, CI green, 0 alerts, EnableAllMods-0.2.1.zip sha256 d46b46d8...). 0.2.0 on ca0e8da, 0.1.0 on 660e2f3. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge` minus cli/art modules).
 
 ## Last known good
 - `pytest -q` green on the working tree (see its output).
@@ -33,12 +33,31 @@ Version: 0.2.0, released 2026-12-19 (tag v0.2.0 on ca0e8da, CI green, 0 alerts; 
   attacks (vanilla atlas) looked right. Rule: texture fits its rig when aspect ratio matches the
   atlas's declared page size (holds for all 2672 vanilla textures; OSV ships 4x). Patched install
   (855 swaps): user saw the visual glitches gone in game (quick check, 2026-12-19).
+- 0.2.0's texture swap made skins wear another skin's body (user report: icon changes, body does not).
+  0.2.1: one rig per class chosen by vote of non-vanilla skin mods kept whole (tie: mod body over game),
+  `[prefer_rigs]` override, skin-only mods with >= half their skins unfit are left out (plan reruns until
+  stable). Live: 5 packs left out (OSV, OS Antiquarian, antiquarian foxdemon, duchess NSFW c/e/g, Vixen
+  palette C-R), swaps 855 -> 20. Not yet seen in game.
+- Arena DLC (`dlc/1117860_arena_mp`) is multiplayer-only: mods' arena copies were mapped to campaign
+  paths (818 files) until 0.2.1; `vanilla_files` now prefers base over DLC copies, arena last.
+- Spine 2.1.27 binary: meshes always write the hull varint; parser reads 3750/3753 rigs byte-exact
+  (failures: broken mod files). Rotated atlas regions packed 90 deg CCW; trim offset y from bottom.
+- Art pipeline (0.3.0): paintover renders at texture density (median region px per skeleton unit),
+  bake maps painted pixels back per triangle with a draw-order ID buffer; delta bake keeps untouched
+  texels bit-exact (verified on vestal 12 anims). comfy-forge img2img (Anima, creativity 0.45, mask)
+  on the idle paintover baked and rendered through the rig matches the AI image (scratch evidence).
+  Hero animations share ~40% of parts pixel-identical (vestal 34/82, crusader 31/84): propagate.
+- Monster brains: any `raid/ai/*.monster_brains.json` file name loads (mods ship their own).
 - Roster saves embed each hero as DSON inside `raw_data` (`heroClass` field); read by
   `campaign_hero_classes`.
 - Local install: `%USERPROFILE%\bin\ddforge(.cmd)` shims, `DDFORGE_ROOT` (HKCU), skill
   `~/.claude/skills/darkestdungeon-forge`, row in the profile's PROJECTS.md; bundle registry lesson dropped.
 
 ## Open
+- Art commands not yet tested in game: a `new-skin` letter and a `new-monster` spawn (user works on this PC;
+  no game launches over their desktop without asking).
+- Skin packs drawn for an unused body are left out, not adapted; an adapter (repaint onto another rig)
+  would keep them.
 - 11 mods ship a texture that does not match their own atlas (report-only; mod bugs, e.g. Twilight Knight).
 - GitHub social preview image not set (no API): upload docs/presentation/social-preview.png in repo Settings.
 - README images are rendered from real CLI output by a scratch script (not in repo); re-render on output changes.

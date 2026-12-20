@@ -42,6 +42,11 @@ No service, account, API key or install step. Python 3.11+ and the standard libr
   class you no longer have, is listed under NEEDS ATTENTION instead of crashing mid-run.
 - **Broken packaging repaired.** Mods zipped one folder too deep, duplicates installed from Workshop and Nexus at
   once, and mods with no loadable files are detected; the repair is a generated mod, the originals stay as they are.
+- **Skins, monsters and environments, with AI in the loop.** The forge reads the game's Spine rigs, so it
+  can render any hero or monster in any skin and pose. Its paintover renders a pose for an AI (or you) to
+  repaint, and a bake maps the repainted pixels back onto the textures through the game's own triangles.
+  `new-skin` and `new-monster` scaffold the mod; `art check` proves every texture fits the body it will
+  meet. Guide: [docs/ART.md](docs/ART.md).
 - **New heroes in under a second.** `new-hero crusader templar` clones a vanilla class with its skills, upgrades,
   class camping skills, icons and 175 strings, compiled into a `.loc2` by the game's own `localization.exe`.
 - **Saves you can read.** A byte-exact codec for the binary DSON `persist.*.json` saves: decode, inspect the applied
@@ -68,6 +73,11 @@ a real 225-mod install:
 Making content starts from something that already works in the game:
 
 ![Terminal: ddforge new-hero crusader templar copies 135 files, creates four class camping skills, writes 175 strings and compiles templarclass_english.loc2 with the game's localization tool, then lists the next steps](docs/presentation/screenshot-new-hero.png)
+
+An AI repaint of the Vestal: the paintover (left) goes through img2img (middle) and is baked back onto
+the skin's textures, which the game's own rig then draws (right) in every frame of the animation:
+
+![Three panels: the vanilla Vestal posed by the forge, the same pose repainted by an image model in blue robes with silver armour, and the baked skin rendered through the game's skeleton matching the repaint](docs/presentation/art-pipeline.png)
 
 ## Install
 
@@ -110,6 +120,9 @@ of your campaigns has).
 | `loc2` | `decode <file.loc2>` · `build <mod>` (game's compiler) · `compile <xml...> -o out` |
 | `new-mod` | scaffold a mod folder: `project.xml`, preview icon, localization template |
 | `new-hero` | clone a vanilla hero class into a new class mod |
+| `new-skin` | new skin mod for a hero (free letter), a monster or a dungeon; optional recolor |
+| `new-monster` | clone a monster with its AI brains and strings; optional dungeon spawns |
+| `art` | `info` · `render` · `unpack` · `pack` · `recolor` · `check` · `examples` · `paintover` · `bake` (Pillow) |
 | `upload` | publish through the game's own `steam_workshop_upload.exe` (needs `--yes`) |
 | `capabilities` | the list above, as JSON |
 
@@ -155,9 +168,11 @@ Point an agent at this folder and tell it: **"Read AGENTS.md and use this forge 
 
 ## Status and limits
 
-Version 0.2, early. Verified live: the enable-all path with 200 mods, merging, validation, saves, `.loc2` decode and
-compile, `loc2 build`, a cloned class loading in game. Not yet verified: a cloned class in the recruit screen and in
-combat, and `upload`. Sprite and Spine animation editing is not part of the forge; new hero art needs an art tool.
+Version 0.3, early. Verified live: the enable-all path with 200 mods, merging, validation, saves, `.loc2` decode and
+compile, `loc2 build`, a cloned class loading in game, and the art pipeline offline (render, round trips, an AI
+repaint baked and rendered through the rig). Not yet verified in game: a new skin or monster made with the art
+commands, a cloned class in combat, and `upload`. The forge edits textures, not skeletons: a new silhouette or a
+new animation still needs Spine.
 Scores and evidence: [QUALITY.md](QUALITY.md).
 
 The forge ships no game files. Generated patch mods are built on your machine from your own install.

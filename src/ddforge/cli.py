@@ -481,6 +481,9 @@ def c_merge(a):
     emit({"ok": True, "out": a.out, "bytes": len(data)})
 
 
+from . import artcli  # noqa: E402  art, new-skin, new-monster (they use the helpers above)
+
+
 # ---- parser -------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -514,6 +517,8 @@ def build_parser() -> argparse.ArgumentParser:
     add("new-hero", c_new_hero, lambda sp: sp.add_argument("base"), lambda sp: sp.add_argument("new_id"),
         lambda sp: sp.add_argument("--title"), lambda sp: sp.add_argument("--dir"),
         lambda sp: sp.add_argument("--no-loc", action="store_true", help="skip the localization build"))
+    artcli.register(add, lambda sp: sp.add_argument("--mod", action="append",
+                                                    help="mod folder searched before the game (repeat)"))
     add("upload", c_upload, lambda sp: sp.add_argument("mod"), lambda sp: sp.add_argument("--yes", action="store_true"))
     add("launch", c_launch, lambda sp: sp.add_argument("--profile"), lambda sp: sp.add_argument("--slot", type=int))
     add("merge", c_merge, lambda sp: sp.add_argument("rel"), lambda sp: sp.add_argument("files", nargs="+"),

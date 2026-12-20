@@ -44,6 +44,17 @@ Verify: `pytest -q` from the repo root (any interpreter that has pytest).
   = `..`; run from `win32` with an absolute path it hangs) and renames the output. `loc2 compile`
   is the stdlib fallback: byte-identical for plain text, not for colour/icon tags.
 
+## Art (needs Pillow; guide: docs/ART.md)
+
+- Look: `art examples [kind]`, `art info <class|monster>`, `art render <t> --skin X|all|<dir> --anim A|all`.
+- Make: `new-skin <class|monster|dungeon>` (free letter, `--hue/--band` recolor), `new-monster <base> <id>
+  [--dungeon d --levels 1,3,5]` (rig, variants, brains, strings, loc2, spawn lines).
+- Repaint: `art paintover <t> --skin <dir> --anim all -o work` -> img2img each `paintover.png` with its
+  mask, same prompt and seed, creativity 0.3-0.5 -> `art bake work <painted dir> -o <skin>/anim
+  --propagate`. Delta bake: untouched texels stay exact, alpha is kept, hidden texels need another
+  `--time`. Or `art unpack`/`pack --sync --alpha-from`, or `art recolor`.
+- Always `art check <mod>` and look at an `art render` before `apply`.
+
 ## Making mods
 
 `new-mod <name>`, `new-hero <base_class> <new_id>` (clones a vanilla class with skills,
