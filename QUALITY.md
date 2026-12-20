@@ -3,7 +3,7 @@
 How good the current version really is, scored from evidence. Re-assess after every release.
 
 Version: 0.3.0
-Commit: pending
+Commit: 6692df7 (code; this record committed after)
 Date: 2026-12-19
 Assessor: claude-opus-5-5, live runs on a 226-mod install, offline renders, one comfy-forge img2img repaint, plus an independent verifier pass (Sonnet)
 Verdict: usable-with-gaps
