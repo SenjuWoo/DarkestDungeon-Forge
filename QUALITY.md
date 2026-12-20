@@ -15,7 +15,7 @@ Bar: the DD1 modding workflow by hand (Spine editor + image editor + texture pac
 | Output quality (look, feel, sound, craft against the bar) | 4 | seen: paintover -> Anima img2img -> bake renders like the AI image across 6 idle frames; run: delta bake identity bit-exact, unpack/pack round trip pixel-identical; compare: texels hidden in the pose keep old paint (needs more poses) |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 3 | cmd: bad target, bad action give one JSON envelope with exit codes; run: Spine reader parses 3750/3753 live rigs (3 broken mod files); art check false positives fixed after a live run; run: verifier found cloned brains naming old skill ids, every level spawning tier A, examples collapsing past 8 KB, deltas doubled on shared triangle edges (all fixed; crusader +60 repaint now max 68, was 120; hag clone brains name hag_two_* skills; weald levels spawn A,A,B,B,C) |
 | Code and data health (structure, no dead or copied leftovers) | 4 | cmd: pytest 36 passed incl. a synthetic Spine rig (no game needed); file: Pillow only for art modules, launcher excludes them |
-| Install, docs and packaging (a stranger can use it) | 4 | file: docs/ART.md (where art lives, three repaint routes, comfy-forge command), AGENTS.md 5.3 KB, skill updated, pyproject extra `art` |
+| Install, docs and packaging (a stranger can use it) | 4 | cmd: ddforge-cli.py --version prints 0.3.0, python -m ddforge also runs (verifier); file: docs/ART.md (where art lives, three repaint routes, comfy-forge command), AGENTS.md 5.3 KB, skill updated, pyproject extra `art` |
 | Evidence (what was really run or seen, not assumed) | 3 | run: live CLI on the real install; seen: renders and the AI repaint; not seen in game |
 
 ## Weakest points
