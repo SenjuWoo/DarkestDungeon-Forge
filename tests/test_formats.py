@@ -100,3 +100,12 @@ def test_hero_id_swap():
     assert _swap("crusader_weapon_0 combat_skill_name_crusader_smite crusader.info", "crusader", "paladin") == \
         "paladin_weapon_0 combat_skill_name_paladin_smite paladin.info"
     assert _swap("crusaders", "crusader", "paladin") == "crusaders"
+
+
+def test_missing_monster_brain_is_reported_not_removed():
+    from ddforge import validate
+    eff = {"raid/ai/base.monster_brains.json": (lambda: b'{"monster_brains":[{"id":"cultist_b"}]}', "base"),
+           "monsters/x/x_A/x_A.info.darkest": (lambda: b'brain: .id bakekujira\n', "AddOn")}
+    r = validate.run(eff)
+    assert [(f.kind, f.ref, f.fixed) for f in r.findings] == [("missing_brain", "bakekujira", False)]
+    assert not r.fixes

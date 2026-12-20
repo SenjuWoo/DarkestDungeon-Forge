@@ -31,6 +31,13 @@ No service, account, API key or install step. Python 3.11+ and the standard libr
 - **Crashes found before the game finds them.** `validate` follows cross-mod references the way the game resolves
   them (quirk and trinket buffs, damage-over-time effects, loot items, plot-quest dungeons) against the DLC your
   campaigns actually have, and removes the dangling ones that crash in town or on campaign load.
+- **No smeared sprites.** The game loads one skeleton and atlas per class and animation; skins only
+  swap the texture. When a body-replacer mod changes a class's rig, every skin drawn for the old rig
+  renders smeared. The forge checks every texture against the rig in use and puts a fitting one in
+  the patch (or keeps the vanilla rig for classes you list in `[vanilla_rigs]`).
+- **Problems that cannot be patched are named before you play.** A monster whose AI brain no
+  installed mod defines (an add-on without its base mod), or a saved campaign holding heroes of a
+  class you no longer have, is listed under NEEDS ATTENTION instead of crashing mid-run.
 - **Broken packaging repaired.** Mods zipped one folder too deep, duplicates installed from Workshop and Nexus at
   once, and mods with no loadable files are detected; the repair is a generated mod, the originals stay as they are.
 - **New heroes in under a second.** `new-hero crusader templar` clones a vanilla class with its skills, upgrades,
@@ -146,7 +153,7 @@ Point an agent at this folder and tell it: **"Read AGENTS.md and use this forge 
 
 ## Status and limits
 
-Version 0.1, early. Verified live: the enable-all path with 200 mods, merging, validation, saves, `.loc2` decode and
+Version 0.2, early. Verified live: the enable-all path with 200 mods, merging, validation, saves, `.loc2` decode and
 compile, `loc2 build`, a cloned class loading in game. Not yet verified: a cloned class in the recruit screen and in
 combat, and `upload`. Sprite and Spine animation editing is not part of the forge; new hero art needs an art tool.
 Scores and evidence: [QUALITY.md](QUALITY.md).

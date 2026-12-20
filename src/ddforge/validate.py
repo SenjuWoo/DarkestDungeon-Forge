@@ -54,7 +54,8 @@ def dlc_name(parts: list[str]) -> str:
 def vanilla_files(game: Path, tops: set[str], everything: bool = False) -> dict[str, tuple[Path, str]]:
     """virtual path -> (file, origin 'base' or 'dlc:<name>'); only validated patterns unless everything."""
     want = (".effects.darkest", ".buffs.json", "quirk_library.json", ".entries.trinkets.json",
-            ".actor_dot.json", ".inventory.items.darkest", ".loot.json", ".plot_quests.json")
+            ".actor_dot.json", ".inventory.items.darkest", ".loot.json", ".plot_quests.json",
+            ".monster_brains.json", ".info.darkest")
     out: dict[str, tuple[Path, str]] = {}
     for top in sorted(tops):
         base = game / top
@@ -217,7 +218,34 @@ def run(effective: dict[str, tuple[Callable[[], bytes], str]],
             res.fixes[rel] = (json.dumps(j, indent=4, ensure_ascii=False) + "\n").encode("utf-8")
     if dungeons is not None:
         _plot_quests(effective, data, features, dungeons, res)
+    _monster_brains(effective, data, res)
     return res
+
+
+_BRAIN = re.compile(r'^\s*brain:\s*\.id\s+"?([\w\-]+)', re.M)
+
+
+def _monster_brains(effective, data, res: "Result") -> None:
+    """A monster whose AI brain no file defines asserts ('No monster brain class with id') when it
+    spawns. Usually an add-on installed without its base mod: reported, not removed."""
+    brains: set[str] = set()
+    readable = False
+    for rel in effective:
+        if rel.endswith(".monster_brains.json"):
+            j = _json(data(rel))
+            if isinstance(j, dict):
+                readable = True
+                brains |= {b.get("id") for b in j.get("monster_brains", []) if isinstance(b, dict)}
+    if not readable:
+        return
+    for rel, (_r, origin) in effective.items():
+        if rel.startswith("monsters/") and rel.endswith(".info.darkest"):
+            for b in _BRAIN.findall(_text(data(rel))):
+                if b not in brains:
+                    res.findings.append(Finding("missing_brain", rel, origin, b,
+                                                f"monster uses AI brain {b!r} that no installed file defines; the game "
+                                                "asserts when it spawns. Install the mod this one builds on, or exclude it",
+                                                False))
 
 
 def _dungeon_ok(origins: set[str] | None, features: set[str] | None) -> bool:

@@ -122,6 +122,8 @@ def c_plan(a):
            "merge_failures": pl.merge_failures,
            "broken_references": [f.as_dict() for f in (pl.validation.findings if pl.validation else [])],
            "dlc_requirements": {k: sorted(v) for k, v in pl.dlc_requirements.items()},
+           "sprites": [f.as_dict() for f in (pl.sprites.findings if pl.sprites else [])],
+           "save_risks": pl.save_risks,
            "warnings": pl.warnings}
     if a.report:
         out["report"] = str(engine.write_report(pl, Path(a.report)))

@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import dson, merge, validate
+from . import dson, merge, sprites, validate
 from .mods import LOCAL, OPTIONAL_DIR, STEAM, Mod, scan_all, top_dirs, vanilla_index, virtual_path
 from .paths import Paths, profiles
 
@@ -50,6 +50,13 @@ patch_saves = false
 validate = true
 ; DLC features to count as on when validating: auto = the ones every campaign save has on | all
 dlc_features = auto
+; replace skin textures drawn for another rig (they show up smeared) with ones that fit the rig in use
+sprites = true
+
+[vanilla_rigs]
+; hero classes that keep the game's own skeleton/atlas, one per line (e.g. vestal). A body-replacer mod
+; changes the rig for every skin of a class; listing the class here keeps skins drawn for the vanilla
+; body (most skin mods) correct instead, and puts vanilla textures in place of the body replacer's.
 
 [exclude]
 ; mods never enabled, one per line
@@ -74,7 +81,9 @@ class Config:
     repair_optional: bool = False
     patch_saves: bool = False
     validate: bool = True
+    sprites: bool = True
     dlc_features: str = "auto"
+    vanilla_rigs: list[str] = field(default_factory=list)
     exclude: list[str] = field(default_factory=list)
     top: list[str] = field(default_factory=list)
     bottom: list[str] = field(default_factory=list)
@@ -90,14 +99,14 @@ class Config:
         cp.optionxform = str  # keep case
         cp.read(path, encoding="utf-8-sig")
         g = cp["general"] if cp.has_section("general") else {}
-        for k in ("dedupe", "merge", "repair", "repair_optional", "patch_saves", "validate"):
+        for k in ("dedupe", "merge", "repair", "repair_optional", "patch_saves", "validate", "sprites"):
             if k in g:
                 setattr(c, k, str(g[k]).strip().lower() in ("1", "true", "yes", "on"))
         if "dlc_features" in g:
             c.dlc_features = str(g["dlc_features"]).strip().lower()
         if "prefer" in g:
             c.prefer = str(g["prefer"]).strip().lower()
-        for sec in ("exclude", "top", "bottom"):
+        for sec in ("exclude", "top", "bottom", "vanilla_rigs"):
             if cp.has_section(sec):
                 setattr(c, sec, [k.strip() for k in cp[sec].keys() if k.strip()])
         if cp.has_section("order"):
@@ -136,10 +145,15 @@ class Plan:
     validation: "validate.Result | None" = None
     features: set[str] | None = None
     dlc_requirements: dict[str, set[str]] = field(default_factory=dict)  # feature -> mods that replace its files
+    sprites: "sprites.Result | None" = None
+    save_risks: list[dict] = field(default_factory=list)  # campaigns with heroes of classes no mod defines
+
+    def has_patch(self) -> bool:
+        return bool(self.merges or (self.validation and self.validation.fixes) or (self.sprites and self.sprites.place))
 
     def profile(self, include_generated: bool = True) -> dict:
         mods = []
-        if include_generated and (self.merges or (self.validation and self.validation.fixes)):
+        if include_generated and self.has_patch():
             mods.append({"name": PATCH_TITLE, "source": LOCAL})
         mods += [m.entry() for m in self.order]
         if include_generated and self.repair:
@@ -160,8 +174,10 @@ class Plan:
             "identical_overlaps": self.identical,
             "repaired_files": len(self.repair),
             "unrepaired_files": len(self.unrepaired),
-            "broken_references_removed": len(self.validation.findings) if self.validation else 0,
+            "broken_references_removed": sum(f.fixed for f in self.validation.findings) if self.validation else 0,
+            "needs_attention": sum(not f.fixed for f in self.validation.findings) if self.validation else 0,
             "files_fixed": len(self.validation.fixes) if self.validation else 0,
+            "sprite_textures_fixed": len(self.sprites.place) if self.sprites else 0,
         }
 
 
@@ -365,9 +381,70 @@ def plan(paths: Paths, cfg: Config) -> Plan:
             except (merge.MergeError, OSError) as e:
                 p.merge_failures.append({"file": r, "why": str(e)[:160]})
         p.overrides.append({"file": r, "winner": ms[0].label, "hidden": [m.label for m in ms[1:]]})
+    vanilla_all = validate.vanilla_files(paths.game, tops, everything=True) \
+        if paths.game and (cfg.validate or cfg.sprites) else {}
     if cfg.validate and paths.game:
-        _validate(p, tops, by_path)
+        _validate(p, tops, by_path, vanilla_all)
+    if cfg.sprites and paths.game:
+        _sprites(p, vanilla_all)
+    if paths.game:
+        if not vanilla_all:
+            vanilla_all = validate.vanilla_files(paths.game, tops, everything=True)
+        classes = {r.split("/")[1] for r in list(vanilla_all) + [r for m in p.order for r in m.files]
+                   + list(p.repair) if r.startswith("heroes/") and r.endswith(".info.darkest") and r.count("/") == 2}
+        if classes:
+            for slot, used in campaign_hero_classes(paths).items():
+                gone = sorted(used - classes)
+                if gone:
+                    p.save_risks.append({"slot": slot, "missing_classes": gone,
+                                         "why": "heroes of these classes are in the campaign but no enabled mod "
+                                                "defines them; loading it crashes. Re-enable the class mod."})
     return p
+
+
+def campaign_hero_classes(paths: Paths) -> dict[int, set[str]]:
+    """Hero classes in each played campaign's roster (persist.roster.json, hero data embedded as DSON)."""
+    out: dict[int, set[str]] = {}
+    for slot in profiles(paths):
+        f = Path(slot["dir"]) / "persist.roster.json"
+        try:
+            raw = f.read_bytes()
+            if not dson.is_dson(raw):
+                continue
+            doc = dson.decode(raw)
+        except (OSError, dson.DsonError):
+            continue
+        used: set[str] = set()
+        for n in doc.root.walk():
+            if n.name == "raw_data" and n.raw:
+                i = n.raw.find(b"\x01\xb1\x00\x00")
+                if i < 0:
+                    continue
+                try:
+                    sub = dson.decode(n.raw[i:])
+                except dson.DsonError:
+                    continue
+                used |= {x.as_string() for x in sub.root.walk() if x.name == "heroClass" and x.as_string()}
+        if used:
+            out[slot["slot"]] = used
+    return out
+
+
+def _sprites(p: Plan, vanilla_all: dict) -> None:
+    """Every texture must fit the rig (atlas) the game loads; see sprites.py."""
+    ext = (".atlas", ".skel", ".png")
+    versions: dict[str, list] = {}
+    for vp, (fp, origin) in vanilla_all.items():
+        if vp.endswith(ext):
+            versions.setdefault(vp, []).append((fp, origin))
+    for vp, (src, from_mod) in p.repair.items():  # repaired files keep their mod's name for pairing
+        if vp.endswith(ext):
+            versions.setdefault(vp, []).append((src, from_mod))
+    for m in reversed(p.order):  # low -> high
+        for r, mf in m.files.items():
+            if r.endswith(ext):
+                versions.setdefault(r, []).append((mf.path, m.label))
+    p.sprites = sprites.run(versions, set(p.config.vanilla_rigs))
 
 
 def campaign_features(paths: Paths) -> set[str] | None:
@@ -393,7 +470,7 @@ def campaign_features(paths: Paths) -> set[str] | None:
     return out
 
 
-def _validate(p: Plan, tops: set[str], by_path: dict[str, list[Mod]]) -> None:
+def _validate(p: Plan, tops: set[str], by_path: dict[str, list[Mod]], vanilla_all: dict) -> None:
     game = p.paths.game
     eff: dict[str, tuple] = {}
     for vp, (fp, origin) in validate.vanilla_files(game, tops).items():
@@ -409,7 +486,6 @@ def _validate(p: Plan, tops: set[str], by_path: dict[str, list[Mod]]) -> None:
         if validate_wanted(r):
             eff[r] = ((lambda r=r, ms=low_to_high: merge.merge_files(r, [m.files[r].path.read_bytes() for m in ms])),
                       "merge of " + ", ".join(m.label for m in reversed(low_to_high)))
-    vanilla_all = validate.vanilla_files(game, tops, everything=True)
     for m in p.order:
         for r in m.files:
             hit = vanilla_all.get(r)
@@ -435,7 +511,8 @@ def _validate(p: Plan, tops: set[str], by_path: dict[str, list[Mod]]) -> None:
 
 def validate_wanted(rel: str) -> bool:
     return rel.endswith((".effects.darkest", ".buffs.json", "quirk_library.json", ".entries.trinkets.json",
-                         ".actor_dot.json", ".inventory.items.darkest", ".loot.json", ".plot_quests.json"))
+                         ".actor_dot.json", ".inventory.items.darkest", ".loot.json", ".plot_quests.json",
+                         ".monster_brains.json")) or (rel.startswith("monsters/") and rel.endswith(".info.darkest"))
 
 
 # ---- apply -------------------------------------------------------------------
@@ -472,7 +549,7 @@ def apply(p: Plan, profile_path: Path, report_dir: Path | None = None) -> dict:
     written = {"patch_files": 0, "repaired_files": 0}
     patch = mods_root / PATCH_DIR
     fixes = p.validation.fixes if p.validation else {}
-    if p.merges or fixes:
+    if p.has_patch():
         _reset_generated(patch, PATCH_TITLE,
                          "Auto-generated: merges files several mods replace and removes references to "
                          "things no installed file defines. Keep it at the top.")
@@ -485,6 +562,9 @@ def apply(p: Plan, profile_path: Path, report_dir: Path | None = None) -> dict:
             out = patch / rel
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(data)
+            written["patch_files"] += 1
+        for rel, src in (p.sprites.place.items() if p.sprites else []):  # textures/rigs that fit together
+            _place(src, patch / rel)
             written["patch_files"] += 1
     elif patch.exists() and (patch / MARKER).exists():
         shutil.rmtree(patch)
@@ -581,7 +661,15 @@ def write_report(p: Plan, report_dir: Path) -> Path:
         ("REPAIRED FILES", [f"- {vp}  <=  {src}" for vp, (_p, src) in sorted(p.repair.items())]),
         ("COULD NOT REPAIR", [f"- {u['mod']}: {u['file']} ({u['why']})" for u in p.unrepaired]),
         ("BROKEN REFERENCES REMOVED (fixed copies in the compatibility patch)",
-         [f"- [{f.owner}] {f.detail}  ({f.file})" for f in (p.validation.findings if p.validation else [])]),
+         [f"- [{f.owner}] {f.detail}  ({f.file})" for f in (p.validation.findings if p.validation else []) if f.fixed]),
+        ("NEEDS ATTENTION (could not be fixed automatically)",
+         [f"- [{f.owner}] {f.detail}  ({f.file})" for f in (p.validation.findings if p.validation else []) if not f.fixed]),
+        ("SPRITES FIXED (texture drawn for another rig; a fitting one is used so nothing renders smeared)",
+         [f"- [{f.owner}] {f.file}: {f.detail}; " + (f"using {f.fixed_with}'s texture" if f.fixed_with else "NOT FIXED")
+          for f in (p.sprites.findings if p.sprites else [])]
+         + [f"- vanilla rig kept: {r}" for r in (p.sprites.rigs_reset if p.sprites else [])]),
+        ("CAMPAIGNS THAT WOULD CRASH ON LOAD", [f"- save slot {r['slot']}: {', '.join(r['missing_classes'])} - {r['why']}"
+                                               for r in p.save_risks]),
         ("NEEDS A DLC FEATURE ON IN THE CAMPAIGN", [f"- {d}: " + ", ".join(sorted(o)) for d, o in
                                                      sorted((p.validation.dlc_needed if p.validation else {}).items())]),
         ("REPLACE DLC FILES (the campaign needs that DLC on or the game can crash)",
