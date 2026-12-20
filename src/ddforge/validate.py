@@ -57,8 +57,11 @@ def vanilla_files(game: Path, tops: set[str], everything: bool = False) -> dict[
             ".actor_dot.json", ".inventory.items.darkest", ".loot.json", ".plot_quests.json",
             ".monster_brains.json", ".info.darkest")
     out: dict[str, tuple[Path, str]] = {}
-    for top in sorted(tops):
-        base = game / top
+    # first found wins: the base game, then DLC folders, the multiplayer arena (its own mode) last
+    roots = [game / t for t in sorted(tops) if t != "dlc"]
+    if (game / "dlc").is_dir():
+        roots += sorted((d for d in (game / "dlc").iterdir() if d.is_dir()), key=lambda d: ("arena" in d.name, d.name))
+    for base in roots:
         if not base.is_dir():
             continue
         for dirpath, _d, files in os.walk(base):

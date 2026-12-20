@@ -113,6 +113,8 @@ def virtual_path(parts: list[str], tops: set[str]) -> str | None:
     low = [p.lower() for p in parts]
     for i, seg in enumerate(low[:-1]):
         if seg == "dlc" and i + 2 < len(low):
+            if "arena" in low[i + 1]:
+                return None  # the multiplayer arena is its own mode: its files never stand in for campaign files
             j = i + 2
             if j + 1 < len(low) and low[j] == "features":
                 j += 2

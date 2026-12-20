@@ -9,6 +9,7 @@ official Mod Manager ("top has highest priority") and the game's
 from __future__ import annotations
 
 import configparser
+import dataclasses
 import fnmatch
 import json
 import os
@@ -52,11 +53,18 @@ validate = true
 dlc_features = auto
 ; replace skin textures drawn for another rig (they show up smeared) with ones that fit the rig in use
 sprites = true
+; leave out skin-only mods whose skins cannot show their own art with the rig in use (otherwise they
+; would show another skin's body under their own portrait)
+drop_broken_skins = true
 
 [vanilla_rigs]
 ; hero classes that keep the game's own skeleton/atlas, one per line (e.g. vestal). A body-replacer mod
 ; changes the rig for every skin of a class; listing the class here keeps skins drawn for the vanilla
 ; body (most skin mods) correct instead, and puts vanilla textures in place of the body replacer's.
+
+[prefer_rigs]
+; class = mod   use that mod's rig (body) for the class even when more skin mods need another one,
+; e.g.  vestal = Overly Sexualized Vestal . By default the rig most mods' skins were drawn for wins.
 
 [exclude]
 ; mods never enabled, one per line
@@ -84,6 +92,9 @@ class Config:
     sprites: bool = True
     dlc_features: str = "auto"
     vanilla_rigs: list[str] = field(default_factory=list)
+    prefer_rigs: dict[str, str] = field(default_factory=dict)
+    drop_broken_skins: bool = True
+    drop: list[str] = field(default_factory=list)  # internal: mod labels left out by the sprite check
     exclude: list[str] = field(default_factory=list)
     top: list[str] = field(default_factory=list)
     bottom: list[str] = field(default_factory=list)
@@ -99,7 +110,8 @@ class Config:
         cp.optionxform = str  # keep case
         cp.read(path, encoding="utf-8-sig")
         g = cp["general"] if cp.has_section("general") else {}
-        for k in ("dedupe", "merge", "repair", "repair_optional", "patch_saves", "validate", "sprites"):
+        for k in ("dedupe", "merge", "repair", "repair_optional", "patch_saves", "validate", "sprites",
+                  "drop_broken_skins"):
             if k in g:
                 setattr(c, k, str(g[k]).strip().lower() in ("1", "true", "yes", "on"))
         if "dlc_features" in g:
@@ -109,6 +121,9 @@ class Config:
         for sec in ("exclude", "top", "bottom", "vanilla_rigs"):
             if cp.has_section(sec):
                 setattr(c, sec, [k.strip() for k in cp[sec].keys() if k.strip()])
+        if cp.has_section("prefer_rigs"):
+            c.prefer_rigs = {k.strip().lower(): (v or "").strip() for k, v in cp["prefer_rigs"].items()
+                             if k.strip() and (v or "").strip()}
         if cp.has_section("order"):
             for k in cp["order"].keys():
                 if ">" in k:
@@ -133,6 +148,7 @@ class Plan:
     mods: list[Mod]
     order: list[Mod] = field(default_factory=list)  # enabled, top (highest priority) first
     excluded: list[dict] = field(default_factory=list)
+    dropped: list[dict] = field(default_factory=list)  # skin mods left out: their skins cannot show
     duplicates: list[dict] = field(default_factory=list)
     empty: list[dict] = field(default_factory=list)
     merges: dict[str, list[Mod]] = field(default_factory=dict)  # rel -> mods low->high
@@ -166,6 +182,7 @@ class Plan:
             "installed": len(self.mods),
             "enabled": len(self.order),
             "excluded": len(self.excluded),
+            "skin_mods_left_out": len(self.dropped),
             "duplicates_dropped": len(self.duplicates),
             "empty_or_broken": len(self.empty),
             "merged_files": len(self.merges),
@@ -292,6 +309,65 @@ def order_mods(mods: list[Mod], cfg: Config, collide: dict[tuple, int]) -> list[
 # ---- plan ------------------------------------------------------------------
 
 def plan(paths: Paths, cfg: Config) -> Plan:
+    """Plan the load; skin-only mods whose skins cannot show under the rigs in use are left out and the
+    plan is redone without them. Leaving one out can change the body chosen for a class, so this repeats
+    until nothing more is left out (bounded by the number of mods)."""
+    dropped: list[dict] = []
+    while True:
+        p = _plan_once(paths, cfg)
+        new = _broken_skin_mods(p) if (cfg.drop_broken_skins and p.sprites) else []
+        new = [d for d in new if d["mod"] not in cfg.drop]
+        if not new:
+            p.dropped = dropped
+            return p
+        dropped += new
+        cfg = dataclasses.replace(cfg, drop=cfg.drop + [d["mod"] for d in new])
+
+
+def _broken_skin_mods(p: Plan) -> list[dict]:
+    """Skin-only mods where at least half of their skins cannot show their own art."""
+    out = []
+    rig_owner = p.sprites.rig_owner
+    for m in p.order:
+        skins = p.sprites.skins.get(m.label)
+        if not skins:
+            continue
+        broken = {k: v for k, v in skins.items() if v}
+        if not broken or len(broken) * 2 < len(skins):
+            continue
+        skin_only = True
+        for r in m.files:
+            parts = r.split("/")
+            if len(parts) >= 4 and parts[0] == "heroes" and parts[2] != "anim":
+                continue  # skin folders, fx, portraits
+            if len(parts) == 3 and parts[0] == "heroes" and r.endswith(".png"):
+                continue  # guild header and other class images
+            if len(parts) == 4 and parts[0] == "heroes" and parts[2] == "anim" and rig_owner.get(r) != m.label:
+                continue  # its rig is not the one used
+            skin_only = False
+            break
+        if not skin_only:
+            continue
+        users = sorted({p.sprites.rig_owner.get(f"heroes/{k.split('/')[1]}/anim/{a}.atlas", "?")
+                        for k, anims in broken.items() for a in anims})
+        keep = []
+        for c in sorted({k.split("/")[1] for k in broken}):
+            bodies = None
+            for k in broken:
+                if k.split("/")[1] == c:
+                    b = set(p.sprites.skin_bodies.get(k, []))
+                    bodies = b if bodies is None else bodies & b
+            for b in sorted(bodies or []):
+                keep.append(f"{c} = {b if b == 'base' else next((x.title for x in p.order if x.label == b), b)}")
+        out.append({"mod": m.label, "broken_skins": sorted(k.split("/")[2] for k in broken),
+                    "keep_with": keep,
+                    "skins": len(skins), "rig_in_use": users,
+                    "why": f"{len(broken)} of {len(skins)} skins were drawn for another body than the one in use "
+                           f"({', '.join(users)[:120]}); in game they would show another skin's body"})
+    return out
+
+
+def _plan_once(paths: Paths, cfg: Config) -> Plan:
     all_mods, loose = scan_all(paths)
     mods = [m for m in all_mods if not (m.path / MARKER).exists()]
     p = Plan(paths=paths, config=cfg, mods=mods)
@@ -300,6 +376,8 @@ def plan(paths: Paths, cfg: Config) -> Plan:
     for m in mods:
         if any(matches(m, pat) for pat in cfg.exclude):
             p.excluded.append({"mod": m.label})
+            continue
+        if m.label in cfg.drop:
             continue
         active.append(m)
     # repair candidates: local mods with no loadable content, plus loose root files
@@ -444,7 +522,7 @@ def _sprites(p: Plan, vanilla_all: dict) -> None:
         for r, mf in m.files.items():
             if r.endswith(ext):
                 versions.setdefault(r, []).append((mf.path, m.label))
-    p.sprites = sprites.run(versions, set(p.config.vanilla_rigs))
+    p.sprites = sprites.run(versions, set(p.config.vanilla_rigs), p.config.prefer_rigs)
 
 
 def campaign_features(paths: Paths) -> set[str] | None:
@@ -654,6 +732,14 @@ def write_report(p: Plan, report_dir: Path) -> Path:
         ("DUPLICATES DROPPED", [f"- {d['dropped']}  ->  kept {d['kept']}  ({d['reason']}, {d['shared_files']} shared files)" for d in p.duplicates]),
         ("NOT LOADABLE (wrong layout / empty)", [f"- {e['mod']}: {e['why']}" for e in p.empty]),
         ("EXCLUDED BY CONFIG", [f"- {e['mod']}" for e in p.excluded]),
+        ("LEFT OUT: SKINS THAT CANNOT SHOW WITH THE BODY IN USE (set [prefer_rigs] or drop_broken_skins = false)",
+         [f"- {d['mod']}: {d['why']}; skins {', '.join(d['broken_skins'])}. "
+          + (f"To use it instead, add under [prefer_rigs]: {' / '.join(d['keep_with'])}" if d["keep_with"] else
+             "No installed body fits them (made for another version of the class).") for d in p.dropped]),
+        ("BODY (RIG) CHOSEN WHERE SEVERAL MODS SHIP ONE (change with [prefer_rigs])",
+         [f"- {c['class']}: {c['used']}" + (" (prefer_rigs)" if c["forced"] else f" (keeps {c['skin_mods_whole']} skin mod(s) whole)")
+          + f"; also available: {', '.join(x for x in c['candidates'] if x != c['used'])}"
+          for c in (p.sprites.rig_choices if p.sprites else [])]),
         ("MERGED INTO THE COMPATIBILITY PATCH", [f"- {r}  <=  " + ", ".join(m.label for m in reversed(ms)) for r, ms in p.merges.items()]),
         ("MERGE FAILED (whole-file priority used)", [f"- {e['file']}: {e['why']}" for e in p.merge_failures]),
         ("WHOLE-FILE OVERRIDES (top mod wins; change with [top]/[order] in the config)",

@@ -70,3 +70,36 @@ def test_skel_without_atlas_is_paired_and_reported(tmp_path):
     r = sprites.run(v)
     assert r.place[S] == s_base
     assert [(f.file, f.owner) for f in r.findings] == [(S, "SkelOnly")]
+
+
+def test_rig_most_skin_mods_need_wins_and_body_skins_are_broken(tmp_path):
+    v = setup(tmp_path)
+    rel = "heroes/vestal/vestal_p/anim/vestal.sprite.idle.png"   # a second vanilla-body skin mod
+    v[rel] = [(png(tmp_path / "SkinP" / rel, 40, 4), "SkinP")]
+    v["heroes/vestal/anim/vestal.sprite.idle.skel"] = [(tmp_path / "b.skel", "base"), (tmp_path / "m.skel", "BodyMod")]
+    r = sprites.run(v)
+    assert r.rig_choices[0]["used"] == "base" and r.rig_owner["heroes/vestal/anim/vestal.sprite.idle.atlas"] == "base"
+    assert r.skins["BodyMod"]["heroes/vestal/vestal_a"]            # body mod's skin cannot show: broken
+    assert not r.skins["SkinO"]["heroes/vestal/vestal_o"] and not r.skins["SkinP"]["heroes/vestal/vestal_p"]
+
+
+def test_prefer_rigs_overrides_the_vote(tmp_path):
+    v = setup(tmp_path)
+    rel = "heroes/vestal/vestal_p/anim/vestal.sprite.idle.png"
+    v[rel] = [(png(tmp_path / "SkinP" / rel, 40, 4), "SkinP")]
+    v["heroes/vestal/anim/vestal.sprite.idle.skel"] = [(tmp_path / "b.skel", "base"), (tmp_path / "m.skel", "BodyMod")]
+    r = sprites.run(v, prefer_rigs={"vestal": "bodymod"})
+    assert r.rig_choices[0]["used"] == "BodyMod" and r.skins["SkinO"]["heroes/vestal/vestal_o"]
+
+
+def test_mash_merge_keeps_every_mods_encounters():
+    from ddforge import merge
+    a = b"hall: .chance 2 .types x_A x_A\nhall: .chance 1 .types y_A\n"
+    b = b"hall: .chance 2 .types x_A x_A\nhall: .chance 1 .types new_A new_A\nhall: .chance 1 .types y_A\nhall: .chance 1 .types y_A\n"
+    out = merge.merge_mash([a, b]).decode().splitlines()
+    assert out.count("hall: .chance 1 .types y_A") == 2 and "hall: .chance 1 .types new_A new_A" in out and len(out) == 4
+
+
+def test_prefer_base_means_the_game_body_only():
+    assert sprites._label_match("base", "base") and not sprites._label_match("Database Mod [local x]", "base")
+    assert sprites._label_match("Overly Sexualized Vestal [local OSV]", "overly sexualized vestal")

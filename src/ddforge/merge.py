@@ -8,6 +8,8 @@ merged copy placed in a higher-priority patch mod:
   *.json              arrays of records merged by id/name/key (+level/difficulty/dungeon)
   *.effects.darkest   records merged by .name
   *.colours.darkest   records merged by .id
+  *.mash.darkest      encounter lines: each distinct line kept as often as the file that
+                      repeats it most (weights stay, every mod's new monsters can spawn)
 
 Every merge takes inputs ordered low -> high priority; the higher one wins a
 shared key. A merge raises MergeError when it cannot prove a clean result;
@@ -36,6 +38,8 @@ def kind_for(rel: str) -> str | None:
         return None
     if rel.endswith(".loc2"):
         return "loc2"
+    if rel.endswith(".mash.darkest"):
+        return "mash"
     if rel.endswith(".json"):
         return "json"
     for ext in DARKEST_MERGE:
@@ -53,6 +57,8 @@ def merge_files(rel: str, blobs_low_to_high: list[bytes]) -> bytes:
             raise MergeError(str(e)) from e
     if k == "json":
         return merge_json(blobs_low_to_high)
+    if k == "mash":
+        return merge_mash(blobs_low_to_high)
     if k == "darkest":
         field = next(v for ext, v in DARKEST_MERGE.items() if rel.endswith(ext))
         return merge_darkest(blobs_low_to_high, field)
@@ -180,3 +186,35 @@ def merge_darkest(blobs: list[bytes], field: str) -> bytes:
     if not recs:
         raise MergeError("no records found")
     return ("// merged by ddforge (record union, higher priority wins)\n" + "\n".join(recs[k] for k in order) + "\n").encode("utf-8")
+
+
+_MASH = re.compile(r"^\s*[a-z_]+:\s*\.")
+
+
+def merge_mash(blobs: list[bytes]) -> bytes:
+    """Dungeon encounter tables (hall:/room:/boss:/... lines). Multiset union: a line appears as
+    many times as in the file that has it most, in first-seen order."""
+    order: list[str] = []
+    most: dict[str, int] = {}
+    for b in blobs:
+        try:
+            t = b.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            t = b.decode("latin-1")
+        count: dict[str, int] = {}
+        for line in t.splitlines():
+            s = " ".join(line.split())
+            if not s or s.startswith("//"):
+                continue
+            if not _MASH.match(s):
+                raise MergeError(f"unrecognised mash line: {line[:60]!r}")
+            count[s] = count.get(s, 0) + 1
+            if s not in most and count[s] == 1:
+                order.append(s)
+                most[s] = 0
+        for k, n in count.items():
+            most[k] = max(most.get(k, 0), n)
+    if not order:
+        raise MergeError("no encounter lines")
+    out = [ln for k in order for ln in [k] * most[k]]
+    return ("\n".join(out) + "\n").encode("utf-8")

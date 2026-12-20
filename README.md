@@ -34,7 +34,9 @@ No service, account, API key or install step. Python 3.11+ and the standard libr
 - **No smeared sprites.** The game loads one skeleton and atlas per class and animation; skins only
   swap the texture. When a body-replacer mod changes a class's rig, every skin drawn for the old rig
   renders smeared. The forge checks every texture against the rig in use and puts a fitting one in
-  the patch (or keeps the vanilla rig for classes you list in `[vanilla_rigs]`).
+  the patch. Where mods disagree on the body, the one most skin mods were drawn for wins
+  (`[prefer_rigs]` picks another), and skin packs that cannot show with it are left out and named in
+  the report, so no skin wears another skin's body.
 - **Problems that cannot be patched are named before you play.** A monster whose AI brain no
   installed mod defines (an add-on without its base mod), or a saved campaign holding heroes of a
   class you no longer have, is listed under NEEDS ATTENTION instead of crashing mid-run.

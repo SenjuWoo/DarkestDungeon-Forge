@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.1 - 2026-12-19
+
+- Fixed: skins showed another skin's body under their own portrait. 0.2.0 swapped textures that could not
+  fit the body in use for another skin's texture. Now, when several mods ship a body (rig) for a class,
+  the one that keeps the most skin mods whole is used (ties: the mod's body over the game's;
+  `[prefer_rigs]` picks one per class), and skin-only mods whose skins still cannot show their own art
+  are left out of the profile, with the report naming the `[prefer_rigs]` line that keeps them.
+- Fixed: files in a mod's `dlc/1117860_arena_mp/` (the multiplayer arena) were repaired into campaign
+  paths (818 files on the live install, among them a crusader rig and 624 skin textures).
+- Fixed: the vanilla index preferred DLC and arena copies over base-game files.
+- Dungeon encounter tables (`*.mash.darkest`) merge when several mods ship one, so every mod's
+  monsters can spawn.
+
 ## 0.2.0 - 2026-12-19
 
 - Sprite rig check: every skin texture must fit the Spine atlas the game loads. A body-replacer mod

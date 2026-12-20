@@ -109,3 +109,11 @@ def test_missing_monster_brain_is_reported_not_removed():
     r = validate.run(eff)
     assert [(f.kind, f.ref, f.fixed) for f in r.findings] == [("missing_brain", "bakekujira", False)]
     assert not r.fixes
+
+
+def test_arena_dlc_files_are_not_campaign_files():
+    from ddforge.mods import virtual_path
+    tops = {"heroes", "dlc"}
+    assert virtual_path(["dlc", "1117860_arena_mp", "heroes", "crusader", "anim", "x.atlas"], tops) is None
+    assert virtual_path(["dlc", "580100_crimson_court", "features", "flagellant", "heroes", "flagellant", "x.png"],
+                        tops) == "heroes/flagellant/x.png"

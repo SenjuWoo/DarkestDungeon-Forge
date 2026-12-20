@@ -36,7 +36,8 @@ Verify: `pytest -q` from the repo root (any interpreter that has pytest).
 - Sprites: skeleton + atlas are per class and animation (`heroes/<c>/anim/`); skin folders only
   give the texture. spine-c maps regions by the atlas's declared page size, so a texture fits when
   its aspect ratio matches (2x/4x is fine). A texture drawn for another rig renders smeared;
-  `sprites.py` swaps in a fitting one. `[vanilla_rigs]` keeps the game's rig for a class.
+  `sprites.py` picks per class the body (rig) most skin mods need (`[prefer_rigs]` overrides) and
+  leaves out skin-only mods that cannot show with it. Mods' `dlc/*arena*` files are arena-only.
 - Localization: the game reads only `localization/*.loc2`. A mod file named `english.loc2` would
   replace the game's own; mods use `<prefix>_<language>.loc2`. `loc2 build <mod>` runs the game's
   `localization.exe` from the mod's `localization` folder (its .bat convention, `project_paths.txt`
