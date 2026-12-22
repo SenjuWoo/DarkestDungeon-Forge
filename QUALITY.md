@@ -3,7 +3,7 @@
 How good the current version really is, scored from evidence. Re-assess after every release.
 
 Version: 0.4.0
-Commit: 6692df7 (code; this record committed after)
+Commit: 5974247 (code; this record committed after)
 Date: 2026-12-22
 Assessor: claude-opus-5-6, live CLI runs and offline FMOD renders on the installed game; art and in-game rows carried from 0.3.0
 Verdict: usable-with-gaps
