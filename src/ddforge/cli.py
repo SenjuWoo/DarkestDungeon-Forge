@@ -5,6 +5,7 @@ Exit codes: 0 ok, 1 failed, 2 usage, 3 game or file not found.
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -13,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import __version__, dson, engine, loc2, merge, mods, paths, validate
+from . import __version__, audio, dson, engine, loc2, merge, mods, paths, timescript, validate
 
 LIMIT = 8000
 
@@ -56,7 +57,8 @@ def emit(obj, full: bool = False) -> None:
     pretty = sys.stdout.isatty()
     if not full and isinstance(obj, dict):
         obj = _bound(obj)
-    s = json.dumps(obj, indent=2 if pretty else None, ensure_ascii=False, default=str)
+    s = json.dumps(obj, indent=2 if pretty else None, separators=None if pretty else (",", ":"),
+                   ensure_ascii=False, default=str)
     sys.stdout.buffer.write(s.encode("utf-8") + b"\n")
 
 def _paths() -> paths.Paths:
@@ -88,6 +90,23 @@ def c_capabilities(a):
     emit({"ok": True, "version": __version__, "commands": COMMANDS})
 
 
+ROOT = Path(__file__).resolve().parents[2]
+SKILL = "darkestdungeon-forge"
+
+
+def _skill_copies(user: Path | None = None) -> list[dict]:
+    """Installed copies of the agent skill against this checkout, by content; agents not on this PC are not listed."""
+    user = user or Path(os.environ.get("USERPROFILE") or Path.home())
+    src = ROOT / "skills" / SKILL / "SKILL.md"
+    out = []
+    for agent in (".claude", ".agents"):
+        if src.is_file() and (user / agent / "skills").is_dir():
+            f = user / agent / "skills" / SKILL / "SKILL.md"
+            out.append({"path": str(f), "status": "missing" if not f.is_file() else
+                        "ok" if f.read_bytes() == src.read_bytes() else "outdated"})
+    return out
+
+
 @cmd("doctor", "where the game, Workshop, Vortex and saves are; mod counts; generated mods")
 def c_doctor(a):
     p = paths.discover()
@@ -108,6 +127,10 @@ def c_doctor(a):
         out["official_tools"] = {"localization.exe": tool.is_file(),
                                  "steam_workshop_upload.exe": (p.game / "_windows" / "steam_workshop_upload.exe").is_file()}
     out["problems"] = problems
+    out["skills"] = _skill_copies()
+    out["warnings"] = [{"warning": f"installed skill {s['path']} is {s['status']}",
+                        "fix": f"copy {ROOT / 'skills' / SKILL} to {Path(s['path']).parent}"}
+                       for s in out["skills"] if s["status"] != "ok"]
     emit(out)
     return 0 if p.game else 3
 
@@ -301,6 +324,46 @@ def build_localization(p: paths.Paths, mod_dir: Path) -> dict:
     ok = "SUCCESS" in text and bool(written)
     return {"ok": ok, "exit": rc, "written": written, "tool_output": text[-1500:],
             **({} if ok else {"fix": "read tool_output; the tool needs valid string_table.xml"})}
+
+
+@cmd("audio", "sound events: events [words] | render <event> -o x.wav [--mod d] | replace <event> <x.wav> --mod d | remaps [words]")
+def c_audio(a):
+    p = _paths()
+    try:
+        if a.action == "events":
+            rows = audio.list_events(p.game, " ".join(a.items))
+            emit({"ok": True, "count": len(rows), "events": rows}, a.full)
+        elif a.action == "remaps":
+            all_mods, _ = mods.scan_all(p)
+            emit({"ok": True, **audio.remaps([(m.label, m.path) for m in all_mods], " ".join(a.items))}, a.full)
+        elif a.action == "render":
+            if len(a.items) != 1 or not a.out:
+                raise Usage("render needs one event and -o <file.wav>",
+                            "ddforge audio render event:/general/char/crit_hero -o crit.wav", "ddforge audio events crit")
+            emit({"ok": True, **audio.render(p.game, a.items[0], Path(a.out), Path(a.mod) if a.mod else None)})
+        else:
+            if len(a.items) != 2 or not a.mod:
+                raise Usage("replace needs an event, a WAV and --mod <mod folder>",
+                            "ddforge audio replace event:/general/char/crit_hero crit.wav --mod MyMod",
+                            "ddforge audio events crit")
+            if not Path(a.items[1]).is_file():
+                raise NotFound(f"no such sound: {a.items[1]}")
+            r = audio.replace(p.game, a.items[0], Path(a.items[1]), Path(a.mod), a.stage, a.layer)
+            emit(r)
+            return 0 if r["ok"] else 1
+    except audio.AudioError as e:
+        emit({"ok": False, "error": str(e), "fix": e.fix or "check the inputs", "next": "ddforge audio events"})
+        return 1
+
+
+@cmd("timescript", "check a mod's combat timescripts for position expressions vanilla never uses: timescript <folder | file.times>")
+def c_timescript(a):
+    target = Path(a.target)
+    if not target.exists():
+        raise NotFound(f"no such folder or file: {target}")
+    r = timescript.check(_paths().game, target)
+    emit(r)
+    return 0 if r["ok"] else 1
 
 
 PROJECT_XML = """<?xml version="1.0" encoding="utf-8"?>
@@ -512,6 +575,12 @@ def build_parser() -> argparse.ArgumentParser:
         lambda sp: sp.add_argument("items", nargs="+"), lambda sp: sp.add_argument("-o", "--out"),
         lambda sp: sp.add_argument("--id", help="decode: only this string id"),
         lambda sp: sp.add_argument("--prefix", default="", help="compile: file name prefix"))
+    add("audio", c_audio, lambda sp: sp.add_argument("action", choices=["events", "render", "replace", "remaps"]),
+        lambda sp: sp.add_argument("items", nargs="*"), lambda sp: sp.add_argument("-o", "--out"),
+        lambda sp: sp.add_argument("--mod", help="mod folder: replace writes there, render plays its remap"),
+        lambda sp: sp.add_argument("--stage", default="campaign", choices=audio.STAGES, help="when the game loads the bank"),
+        lambda sp: sp.add_argument("--layer", default="", help="replace: the layer that plays this sample (default: the longest)"))
+    add("timescript", c_timescript, lambda sp: sp.add_argument("target"))
     add("new-mod", c_new_mod, lambda sp: sp.add_argument("name"), lambda sp: sp.add_argument("--dir"),
         lambda sp: sp.add_argument("--tags", nargs="*"), lambda sp: sp.add_argument("--desc"))
     add("new-hero", c_new_hero, lambda sp: sp.add_argument("base"), lambda sp: sp.add_argument("new_id"),
@@ -533,10 +602,16 @@ def main(argv: list[str] | None = None) -> int:
         emit({"ok": False, "error": "no command", "fix": "pass a command", "next": "ddforge capabilities"})
         return 2
 
+    subs = ap._subparsers._group_actions[0].choices  # type: ignore[union-attr]
+
     def usage_error(msg):
-        raise Usage(msg, "see ddforge <command> --help")
-    ap.error = usage_error  # type: ignore[assignment]
-    for sp in ap._subparsers._group_actions[0].choices.values():  # type: ignore[union-attr]
+        # argparse reports stray arguments of a command on the top parser: name the command all the same.
+        name = next((x for x in argv if not x.startswith("-")), "")
+        close = [name] if name in subs else difflib.get_close_matches(name, subs, n=1, cutoff=0.7)
+        if close:
+            raise Usage(msg, f"ddforge {close[0]} --help shows its arguments", f"ddforge {close[0]} --help")
+        raise Usage(msg, "ddforge capabilities lists every command")
+    for sp in (ap, *subs.values()):
         sp.error = usage_error  # type: ignore[assignment]
     try:
         a = ap.parse_args(argv)

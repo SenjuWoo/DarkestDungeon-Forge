@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/python-3.11%2B-4f8fd6)](pyproject.toml)
 [![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-2ea043)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Status: early](https://img.shields.io/badge/status-0.1%20early-orange)](QUALITY.md)
+[![Status: early](https://img.shields.io/badge/status-early-orange)](QUALITY.md)
 
 **[Install](#install)** · **[Tour](#a-two-minute-tour)** · **[Commands](#commands)** · **[How it works](#how-it-works)** · **[For AI agents](#for-ai-agents)** · **[Changelog](CHANGELOG.md)**
 
@@ -49,6 +49,9 @@ No service, account, API key or install step. Python 3.11+ and the standard libr
   meet. Guide: [docs/ART.md](docs/ART.md).
 - **New heroes in under a second.** `new-hero crusader templar` clones a vanilla class with its skills, upgrades,
   class camping skills, icons and 175 strings, compiled into a `.loc2` by the game's own `localization.exe`.
+- **Your own sounds, no FMOD Studio.** `audio replace <event> <file.wav>` clones the game's sound bank with your
+  sound in it, points the event at it and renders the result through the game's own FMOD runtime to prove it
+  plays. `audio remaps` shows which installed mods fight over an event. Guide: [docs/AUDIO.md](docs/AUDIO.md).
 - **Saves you can read.** A byte-exact codec for the binary DSON `persist.*.json` saves: decode, inspect the applied
   mod list, rewrite it (with a backup kept outside the Steam Cloud folder).
 - **JSON everywhere.** Every command prints one JSON object; every failure is one envelope with `error`, `fix` and
@@ -123,6 +126,8 @@ of your campaigns has).
 | `new-skin` | new skin mod for a hero (free letter), a monster or a dungeon; optional recolor |
 | `new-monster` | clone a monster with its AI brains and strings; optional dungeon spawns |
 | `art` | `info` · `render` · `unpack` · `pack` · `recolor` · `check` · `examples` · `paintover` · `bake` (Pillow) |
+| `audio` | `events [words]` · `render <event> -o x.wav` · `replace <event> <x.wav> --mod <dir>` · `remaps` |
+| `timescript` | combat timescript positions the game never uses, which misplace fighters |
 | `upload` | publish through the game's own `steam_workshop_upload.exe` (needs `--yes`) |
 | `capabilities` | the list above, as JSON |
 
@@ -168,9 +173,10 @@ Point an agent at this folder and tell it: **"Read AGENTS.md and use this forge 
 
 ## Status and limits
 
-Version 0.3, early. Verified live: the enable-all path with 200 mods, merging, validation, saves, `.loc2` decode and
+Version 0.4, early. Verified live: the enable-all path with 200 mods, merging, validation, saves, `.loc2` decode and
 compile, `loc2 build`, a cloned class loading in game, and the art pipeline offline (render, round trips, an AI
-repaint baked and rendered through the rig). Not yet verified in game: a new skin or monster made with the art
+repaint baked and rendered through the rig). Sound replacement is verified in the game's
+FMOD runtime, offline. Not yet verified in game: a replaced sound, a new skin or monster made with the art
 commands, a cloned class in combat, and `upload`. The forge edits textures, not skeletons: a new silhouette or a
 new animation still needs Spine.
 Scores and evidence: [QUALITY.md](QUALITY.md).

@@ -17,7 +17,8 @@ Exit codes: 0 ok, 1 failed, 2 usage, 3 game or file not found. Every failure is 
   and writes a `-mod_profile` file that enables every mod.
 - `ddforge capabilities`: every command.
 
-Verify: `pytest -q` from the repo root (any interpreter that has pytest).
+Verify: `uv run --no-project --with pytest --with pillow pytest -q` (without Pillow the art tests are
+skipped; with the game installed one test renders a replaced sound).
 
 ## What the game does (verified on the live build, see STATE.md)
 
@@ -55,6 +56,12 @@ Verify: `pytest -q` from the repo root (any interpreter that has pytest).
   `--time`. Or `art unpack`/`pack --sync --alpha-from`, or `art recolor`.
 - Always `art check <mod>` and look at an `art render` before `apply`.
 
+## Sound and timescripts (guide: docs/AUDIO.md)
+
+- `audio events [words]`, `audio render <event> -o x.wav [--mod d]`, `audio replace <event> <x.wav> --mod d`,
+  `audio remaps`: replace a game sound without FMOD Studio, proven by an offline render and its levels.
+- `timescript <mod>`: position expressions vanilla never uses (they misplace fighters without an error).
+
 ## Making mods
 
 `new-mod <name>`, `new-hero <base_class> <new_id>` (clones a vanilla class with skills,
@@ -74,6 +81,7 @@ upgrades, class camping skills and icons, strings, compiled loc2; loaded live wi
 
 ## Release
 
-Bump `VERSION.txt` and `src/ddforge/__init__.py`, update `CHANGELOG.md`, run the tests, commit,
-push `main`, wait for green CI on that commit, then `gh release create vX.Y.Z`.
+Bump `VERSION.txt`, `src/ddforge/__init__.py` and `pyproject.toml`, update `CHANGELOG.md`, run the tests, commit,
+push `main`, wait for green CI on that commit, then `gh release create vX.Y.Z`
+and `git fetch --tags` (the tag is made on GitHub).
 Repository: https://github.com/SenjuWoo/DarkestDungeon-Forge (public).

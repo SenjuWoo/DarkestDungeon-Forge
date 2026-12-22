@@ -69,11 +69,11 @@ ddforge art bake work painted -o "<mod>/heroes/vestal/vestal_E/anim" --propagate
 ```
 
 With [Comfy Forge](https://github.com/SenjuWoo/comfy-forge) (or any img2img tool), keep the size and use the mask so
-only the character is repainted:
+only the character is repainted (`art paintover` prints each paintover's `size`; pass it on, e.g. 640 x 1024):
 
 ```
 image-stack.ps1 generate -InitImage work\idle\paintover.png -Mask work\idle\paintover_mask.png `
-  -Width 640 -Height 1024 -Creativity 0.45 -Seed 1234 `
+  -Width <size[0]> -Height <size[1]> -Creativity 0.45 -Seed 1234 `
   -Prompt "darkest dungeon art style, gothic hand-inked illustration, <what changes>, heavy black ink outlines, grim muted palette, full body, plain grey background"
 ```
 

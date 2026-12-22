@@ -1,6 +1,6 @@
 [project]
 name = "ddforge"
-version = "0.3.0"
+version = "0.4.0"
 description = "Darkest Dungeon modding forge: enable all mods, merge conflicts, saves, localization, hero and monster scaffolds, skin and sprite art"
 requires-python = ">=3.11"
 license = "MIT"

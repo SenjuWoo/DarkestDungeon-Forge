@@ -1,9 +1,12 @@
 # STATE - Darkest Dungeon Forge
 
-Version: 0.3.0 released 2026-12-19 (tag v0.3.0 on 80d98cf, CI green, 0 alerts; launcher asset EnableAllMods-0.2.1.zip, engine unchanged). 0.2.1 released 2026-12-19 (tag v0.2.1 on 5efac21, CI green, 0 alerts, EnableAllMods-0.2.1.zip sha256 d46b46d8...). 0.2.0 on ca0e8da, 0.1.0 on 660e2f3. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo. Consumer: Enable All Mods (vendors `src/ddforge` minus cli/art modules).
+Version: 0.4.0, committed locally, not released. Public: github.com/SenjuWoo/DarkestDungeon-Forge. Owner: this repo.
+Consumer: Enable All Mods (vendors `src/ddforge` minus cli/art modules; last launcher asset EnableAllMods-0.2.1.zip,
+engine unchanged since).
 
 ## Last known good
-- `pytest -q` green on the working tree (see its output).
+- Release: v0.3.0 (tag on 80d98cf, CI green, 0 alerts).
+- 0.4.0: full test run with Pillow and the installed game: 42 passed.
 - Live game, full mod list (200 entries) through the Enable All Mods launcher: "applied 200 mods",
   campaign (Crimson Court off) loads to town, no assert, no crash.
 
@@ -47,6 +50,13 @@ Version: 0.3.0 released 2026-12-19 (tag v0.3.0 on 80d98cf, CI green, 0 alerts; l
   texels bit-exact (verified on vestal 12 anims). comfy-forge img2img (Anima, creativity 0.45, mask)
   on the idle paintover baked and rendered through the rig matches the AI image (scratch evidence).
   Hero animations share ~40% of parts pixel-identical (vestal 34/82, crusader 31/84): propagate.
+- Sound (0.4.0): bank layout, the GUID rule and event -> sample walk are in `src/ddforge/audio.py`. Rendered in the
+  game's FMOD 2.03.14 offline: four hero/enemy events, a camp skill and one music event with the vanilla sound and with
+  a 1234 Hz tone replacing it (tone share 0.04-0.25 before, >0.99 after; 0.58 over the 243 s music event).
+  Not confirmed in a fight.
+  15 installed mods remap `event:/general/char/death_enemy` (3 different sounds). Which mod wins a remap is untested.
+- Timescripts: positions with a `hit` term put struck characters on the attacker's side in game; user confirmed that
+  vanilla-shaped expressions fixed it. Exact engine cause not isolated.
 - Monster brains: any `raid/ai/*.monster_brains.json` file name loads (mods ship their own).
 - Roster saves embed each hero as DSON inside `raw_data` (`heroClass` field); read by
   `campaign_hero_classes`.

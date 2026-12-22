@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +27,21 @@ def test_usage_error_envelope():
     assert r.returncode == 2 and r.stderr == ""
     env = json.loads(r.stdout)
     assert env["ok"] is False and env["error"] and "fix" in env and env["next"]
+    # A near miss and a bad argument name the command to look at; piped JSON is compact.
+    assert json.loads(run("docter").stdout)["next"] == "ddforge doctor --help"
+    r = run("plan", "make a hero")
+    assert r.returncode == 2 and json.loads(r.stdout)["next"] == "ddforge plan --help" and '": ' not in r.stdout
+
+
+def test_doctor_names_an_outdated_installed_skill(tmp_path):
+    from ddforge.cli import SKILL, _skill_copies
+    f = tmp_path / ".claude" / "skills" / SKILL / "SKILL.md"
+    f.parent.mkdir(parents=True)
+    f.write_bytes((ROOT / "skills" / SKILL / "SKILL.md").read_bytes())
+    assert [s["status"] for s in _skill_copies(tmp_path)] == ["ok"]  # no .agents folder: not reported
+    f.write_text("old")
+    (tmp_path / ".agents" / "skills").mkdir(parents=True)
+    assert [s["status"] for s in _skill_copies(tmp_path)] == ["outdated", "missing"]
 
 
 def test_no_command_is_usage():
@@ -34,7 +50,10 @@ def test_no_command_is_usage():
 
 
 def test_version_and_help_do_nothing():
-    assert run("--version").returncode == 0
+    r = run("--version")
+    versions = {r.stdout.split()[-1], (ROOT / "VERSION.txt").read_text().strip(),
+                re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text(), re.M).group(1)}
+    assert r.returncode == 0 and len(versions) == 1, versions
     r = run("plan", "--help")
     assert r.returncode == 0 and "usage" in r.stdout.lower()
 

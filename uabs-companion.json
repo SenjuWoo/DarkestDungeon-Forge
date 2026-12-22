@@ -6,7 +6,7 @@
   "title": "Darkest Dungeon Forge",
   "repo": "https://github.com/SenjuWoo/DarkestDungeon-Forge",
   "install": {
-   "kind": "git_or_source_zip",
+   "kind": "source_only",
    "entrypoint": null,
    "note": "Stdlib Python 3.11+ for everything but art; the art commands need Pillow (python -m pip install pillow). Put a shim for ddforge-cli.py on PATH."
   },
@@ -28,7 +28,7 @@
   "capabilities": {
    "cli": "ddforge-cli.py",
    "listing": "python ddforge-cli.py capabilities",
-   "verify": "python -m pytest -q",
+   "verify": "uv run --no-project --with pytest --with pillow pytest -q",
    "mcp": "none",
    "skills": [
     "darkestdungeon-forge"

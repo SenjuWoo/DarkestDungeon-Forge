@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 - 2026-12-22
+
+- New: replace any game sound with your own WAV, without FMOD Studio. `audio replace <event> <x.wav> --mod <dir>`
+  clones the vanilla bank under new ids, puts your sound in it, remaps the event and checks the result by
+  rendering it in the game's own FMOD runtime. `audio events` lists all 3000 events with length and bank,
+  `audio render` writes any event to a WAV and measures it. The game is not started.
+- New: `audio remaps` lists the sound events installed mods remap and the ones they fight over.
+- New: `timescript <mod>` finds position expressions in combat timescripts that the game never uses. Such an
+  expression moved struck characters to the attacker's side without any error.
+- Changed: a wrong argument or mistyped command names the command to look at instead of the general list.
+- Changed: piped JSON is compact, as documented, so listings hold more within 8 KB.
+- Changed: `doctor` warns when an installed copy of the agent skill is missing or older than this version.
+- Guide: `docs/AUDIO.md`.
+
 ## 0.3.0 - 2026-12-19
 
 - New: `art` commands for hero, monster and environment art, built on a Spine 2.1 reader that parses

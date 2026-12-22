@@ -1,4 +1,6 @@
 {"schema": 1, "owner": "darkestdungeon-forge", "upstreams": [
   {"id": "darkest-dungeon", "kind": "manual",
-   "note": "Darkest Dungeon (Steam app 262060), build with the official DD1 Mod Manager and -mod_profile (Dec 2026). Formats verified against this build: DSON saves, loc2, mod_profile JSON. Re-run tests and a live load after a game patch."}
+   "note": "Darkest Dungeon (Steam app 262060), build with the official DD1 Mod Manager and -mod_profile (Dec 2026), FMOD runtime 2.03.14. Formats verified against this build: DSON saves, loc2, mod_profile JSON, Spine 2.1.27 rigs, FMOD banks (format 0x67, FSB5 v1). Re-run the tests with the game installed and a live load after a game patch."},
+  {"id": "pillow", "kind": "pypi", "source": "pillow", "tested": "13.0.0",
+   "adopt": "run the art tests with the new version, then move the pin in .github/workflows/ci.yml and tested here"}
 ]}
